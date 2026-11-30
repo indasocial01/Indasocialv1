@@ -1,7 +1,8 @@
 "use client";
 import React, { useState, useEffect } from 'react';
-import { Search, ChevronDown } from 'lucide-react';
+import { Search, MessageCircle, ChevronDown } from 'lucide-react';
 import { createClient } from '@/utils/supabase/client';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
 const Header = ({ title, subtitle }) => {
@@ -63,15 +64,8 @@ const Header = ({ title, subtitle }) => {
     router.push('/login');
   };
 
-  // Si está cargando o no hay perfil, mostramos un esqueleto básico o null
-  if (loading || !profile) {
-    return (
-      <div className="border-b border-cyan-500/20 px-8 py-4 bg-gradient-to-r from-black to-gray-900 h-20 animate-pulse" />
-    );
-  }
-
   // Mapeamos los datos reales a la UI basados en tu esquema SQL en español/inglés
-  const userData = {
+  const userData = profile && {
     name: profile.full_name || 'Usuario',
     role: profile.user_role === 'creator' ? 'Creator' : 'Brand',
     // Si es creador muestra su nicho, si es marca muestra su industria
@@ -82,20 +76,28 @@ const Header = ({ title, subtitle }) => {
   };
 
   return (
-    <div className="border-b border-cyan-500/20 px-8 py-4 bg-gradient-to-r from-black to-gray-900">
-      <div className="flex items-center justify-between">
-        <div>
+    <header className="sticky top-0 z-30 shrink-0 border-b border-cyan-500/20 bg-gradient-to-r from-black to-gray-900 px-4 py-4 md:px-8">
+      <div className="flex items-center justify-between gap-2">
+        <div className="min-w-0">
           {title && <h1 className="text-2xl font-bold text-white mb-1">{title}</h1>}
           {subtitle && <p className="text-gray-400 text-sm">{subtitle}</p>}
         </div>
 
-        <div className="flex items-center gap-4">
+        <div className="flex shrink-0 items-center gap-2 md:gap-4">
           <button className="p-2 hover:bg-cyan-500/10 rounded-lg transition-colors">
             <Search size={24} className="text-cyan-400" />
           </button>
+          <Link
+            href="/chat"
+            aria-label="Abrir chat"
+            title="Chat"
+            className="inline-flex rounded-lg p-2 text-cyan-400 transition-colors hover:bg-cyan-500/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-400"
+          >
+            <MessageCircle size={24} aria-hidden="true" />
+          </Link>
           
           {/* User Profile Dropdown */}
-          <div className="relative">
+          {(!loading && userData) ? <div className="relative">
             <button 
               onClick={() => setShowUserMenu(!showUserMenu)}
               className="flex items-center gap-3 px-4 py-2 bg-gray-800 hover:bg-gray-700 rounded-xl transition-all border-2 border-cyan-500 glow-cyan"
@@ -165,10 +167,12 @@ const Header = ({ title, subtitle }) => {
                 </div>
               </div>
             )}
-          </div>
+          </div> : (
+            <div aria-hidden="true" className={`h-14 w-20 rounded-xl bg-gray-800 ${loading ? 'animate-pulse' : ''}`} />
+          )}
         </div>
       </div>
-    </div>
+    </header>
   );
 };
 
