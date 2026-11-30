@@ -4,7 +4,7 @@ import { Target, Search, MessageCircle, Sparkles, Briefcase, Star, ShieldCheck }
 import Header from '../components/Header';
 import SwipeMatch from '../components/SwipeMatch';
 import ProposalModal from '../components/ProposalModal';
-import MatchChatModal from '../components/MatchChatModal';
+import MatchChatModal, { UnreadChatBadge, useChatNotifications } from '../components/MatchChatModal';
 import { loadAcceptedMatches } from '../components/loadAcceptedMatches';
 import ActiveCampaigns from '../components/ActiveCampaigns';
 import { createClient } from '@/utils/supabase/client';
@@ -14,6 +14,7 @@ import { Connection, PublicKey, Transaction, SystemProgram, LAMPORTS_PER_SOL, cl
 
 const ConnectBrands = ({ userType }) => {
   const supabase = createClient();
+  const unreadByMatch = useChatNotifications()?.unreadByMatch;
   const [currentUserId, setCurrentUserId] = useState(null);
 
   const [viewMode, setViewMode] = useState('swipe'); // swipe, matches, or campaigns
@@ -319,6 +320,7 @@ const ConnectBrands = ({ userType }) => {
                             className="w-full py-3 bg-gray-800 text-white border border-gray-700 rounded-xl font-bold hover:bg-gradient-to-r hover:from-cyan-500 hover:to-blue-600 hover:border-transparent transition-all duration-300 flex items-center justify-center gap-2"
                           >
                             <MessageCircle size={18} /> Abrir Chat
+                            <UnreadChatBadge count={unreadByMatch?.get(String(match.id))} />
                           </button>
                         </div>
                       </div>

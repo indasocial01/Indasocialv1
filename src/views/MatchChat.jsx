@@ -3,12 +3,13 @@
 import { useEffect, useState } from 'react';
 import { MessageCircle } from 'lucide-react';
 import { createClient } from '@/utils/supabase/client';
-import MatchChatModal from '../components/MatchChatModal';
+import MatchChatModal, { UnreadChatBadge, useChatNotifications } from '../components/MatchChatModal';
 import ProposalModal from '../components/ProposalModal';
 import { loadAcceptedMatches } from '../components/loadAcceptedMatches';
 
 export default function MatchChat({ userId, userType }) {
   const [supabase] = useState(createClient);
+  const unreadByMatch = useChatNotifications()?.unreadByMatch;
   const [result, setResult] = useState(null);
   const [selectedMatch, setSelectedMatch] = useState(null);
   const [proposalMatch, setProposalMatch] = useState(null);
@@ -29,6 +30,10 @@ export default function MatchChat({ userId, userType }) {
     return () => { active = false; };
   }, [supabase, userId, attempt]);
 
+  const conversations = (result?.matches ?? [])
+    .map((match) => ({ match, unread: unreadByMatch?.get(String(match.id)) ?? 0 }))
+    .sort((left, right) => Number(right.unread > 0) - Number(left.unread > 0));
+
   return (
     <main className="min-w-0 flex-1 p-4 text-white md:p-8">
       <h1 className="mb-6 text-2xl font-bold">Chat</h1>
@@ -46,18 +51,19 @@ export default function MatchChat({ userId, userType }) {
         <p className="text-gray-400">Tus matches aceptados aparecerán aquí.</p>
       )}
       <ul className="max-w-2xl space-y-3">
-        {result?.matches?.map((match) => (
+        {conversations.map(({ match, unread }) => (
           <li key={match.id}>
             <button
               type="button"
               onClick={() => setSelectedMatch(match)}
-              className="flex w-full items-center gap-3 rounded-xl border border-gray-800 bg-gray-900 p-4 text-left hover:border-cyan-500"
+              className={`flex w-full items-center gap-3 rounded-xl border bg-gray-900 p-4 text-left hover:border-cyan-500 ${unread ? 'border-cyan-500/60' : 'border-gray-800'}`}
             >
               <span className={`flex size-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br font-bold ${match.profile.color}`}>
                 {match.profile.logo}
               </span>
               <span className="min-w-0 flex-1 truncate font-semibold">{match.profile.name}</span>
-              <MessageCircle size={20} className="shrink-0 text-cyan-400" />
+              <MessageCircle size={20} className="shrink-0 text-cyan-400" aria-hidden="true" />
+              <UnreadChatBadge count={unread} />
             </button>
           </li>
         ))}

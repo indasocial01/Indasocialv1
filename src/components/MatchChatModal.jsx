@@ -12,9 +12,21 @@ export function useChatNotifications() {
   return useContext(ChatNotificationsContext);
 }
 
+export function UnreadChatBadge({ count }) {
+  if (!count) return null;
+
+  return (
+    <span className="inline-flex min-w-5 shrink-0 items-center justify-center rounded-full bg-cyan-300 px-1.5 py-0.5 text-xs font-bold text-gray-950">
+      <span aria-hidden="true">{count > 99 ? '99+' : count}</span>
+      <span className="sr-only">{count === 1 ? '1 mensaje sin leer' : `${count} mensajes sin leer`}</span>
+    </span>
+  );
+}
+
 export function ChatNotificationsProvider({ userId, children }) {
   const [supabase] = useState(createClient);
   const [unreadMessages, setUnreadMessages] = useState(() => new Map());
+  const [matchIdsByConversation, setMatchIdsByConversation] = useState(() => new Map());
   const openConversationId = useRef(null);
   const channelId = useId();
 
@@ -33,6 +45,28 @@ export function ChatNotificationsProvider({ userId, children }) {
   useEffect(() => {
     if (!userId) return;
     let active = true;
+    const requestedConversations = new Set();
+
+    async function loadConversationMatch(conversationId) {
+      if (requestedConversations.has(conversationId)) return;
+      requestedConversations.add(conversationId);
+
+      try {
+        const { data, error } = await supabase
+          .from('conversations')
+          .select('match_id')
+          .eq('id', conversationId)
+          .single();
+
+        if (error) throw error;
+        if (active) {
+          setMatchIdsByConversation((previous) => new Map(previous).set(conversationId, String(data.match_id)));
+        }
+      } catch (error) {
+        requestedConversations.delete(conversationId);
+        if (active) console.warn('[Chat] No se pudo identificar la conversación con mensajes nuevos', error);
+      }
+    }
 
     const channel = supabase.channel(`chat-notifications-${userId}-${channelId}`)
       .on('postgres_changes', {
@@ -47,6 +81,7 @@ export function ChatNotificationsProvider({ userId, children }) {
           if (previous.has(message.id)) return previous;
           return new Map(previous).set(message.id, message.conversation_id);
         });
+        void loadConversationMatch(message.conversation_id);
       })
       .subscribe();
 
@@ -56,8 +91,14 @@ export function ChatNotificationsProvider({ userId, children }) {
     };
   }, [supabase, userId, channelId]);
 
+  const unreadByMatch = new Map();
+  for (const conversationId of unreadMessages.values()) {
+    const matchId = matchIdsByConversation.get(conversationId);
+    if (matchId !== undefined) unreadByMatch.set(matchId, (unreadByMatch.get(matchId) ?? 0) + 1);
+  }
+
   return (
-    <ChatNotificationsContext.Provider value={{ unreadCount: unreadMessages.size, openConversation }}>
+    <ChatNotificationsContext.Provider value={{ unreadCount: unreadMessages.size, unreadByMatch, openConversation }}>
       {children}
     </ChatNotificationsContext.Provider>
   );
