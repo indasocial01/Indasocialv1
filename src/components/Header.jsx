@@ -4,10 +4,15 @@ import { Search, MessageCircle, ChevronDown } from 'lucide-react';
 import { createClient } from '@/utils/supabase/client';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { useChatNotifications } from './MatchChatModal';
 
 const Header = ({ title, subtitle }) => {
   const supabase = createClient();
   const router = useRouter();
+  const unreadCount = useChatNotifications()?.unreadCount ?? 0;
+  const chatLabel = unreadCount === 1
+    ? 'Abrir chat, 1 mensaje nuevo'
+    : unreadCount > 1 ? `Abrir chat, ${unreadCount} mensajes nuevos` : 'Abrir chat';
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -89,11 +94,17 @@ const Header = ({ title, subtitle }) => {
           </button>
           <Link
             href="/chat"
-            aria-label="Abrir chat"
-            title="Chat"
-            className="inline-flex rounded-lg p-2 text-cyan-400 transition-colors hover:bg-cyan-500/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-400"
+            aria-label={chatLabel}
+            title={unreadCount ? chatLabel : 'Chat'}
+            className={`relative inline-flex rounded-lg p-2 transition-colors hover:bg-cyan-500/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-400 ${unreadCount ? 'bg-cyan-500/15 text-cyan-200 shadow-[0_0_14px_rgba(34,211,238,0.45)]' : 'text-cyan-400'}`}
           >
             <MessageCircle size={24} aria-hidden="true" />
+            {unreadCount > 0 && (
+              <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-cyan-300 px-0.5 text-[10px] font-bold leading-none text-gray-950" aria-hidden="true">
+                <span key={unreadCount} className="pointer-events-none absolute inset-0 rounded-full opacity-0 motion-safe:animate-ping motion-safe:bg-cyan-300 motion-safe:opacity-75 [animation-fill-mode:forwards] [animation-iteration-count:1]" />
+                {unreadCount > 99 ? '99+' : unreadCount}
+              </span>
+            )}
           </Link>
           
           {/* User Profile Dropdown */}

@@ -1,10 +1,67 @@
 "use client";
-import React, { useState, useEffect, useId, useRef } from 'react';
+import React, { createContext, useCallback, useContext, useState, useEffect, useId, useRef } from 'react';
 import { X, Send, FileText, MessageCircle } from 'lucide-react';
 import { createClient } from '@/utils/supabase/client';
 import { hasRestrictedChatContent } from './chatModeration';
 
 const messageColumns = 'id, sender_id, body, created_at';
+
+const ChatNotificationsContext = createContext(null);
+
+export function useChatNotifications() {
+  return useContext(ChatNotificationsContext);
+}
+
+export function ChatNotificationsProvider({ userId, children }) {
+  const [supabase] = useState(createClient);
+  const [unreadMessages, setUnreadMessages] = useState(() => new Map());
+  const openConversationId = useRef(null);
+  const channelId = useId();
+
+  const openConversation = useCallback((conversationId) => {
+    openConversationId.current = conversationId;
+    setUnreadMessages((previous) => {
+      const remaining = new Map([...previous].filter(([, id]) => id !== conversationId));
+      return remaining.size === previous.size ? previous : remaining;
+    });
+
+    return () => {
+      if (openConversationId.current === conversationId) openConversationId.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!userId) return;
+    let active = true;
+
+    const channel = supabase.channel(`chat-notifications-${userId}-${channelId}`)
+      .on('postgres_changes', {
+        event: 'INSERT',
+        schema: 'public',
+        table: 'messages',
+        filter: `sender_id=neq.${userId}`,
+      }, ({ new: message }) => {
+        if (!active || message.sender_id === userId || message.conversation_id === openConversationId.current) return;
+
+        setUnreadMessages((previous) => {
+          if (previous.has(message.id)) return previous;
+          return new Map(previous).set(message.id, message.conversation_id);
+        });
+      })
+      .subscribe();
+
+    return () => {
+      active = false;
+      void supabase.removeChannel(channel);
+    };
+  }, [supabase, userId, channelId]);
+
+  return (
+    <ChatNotificationsContext.Provider value={{ unreadCount: unreadMessages.size, openConversation }}>
+      {children}
+    </ChatNotificationsContext.Provider>
+  );
+}
 
 function mergeMessages(previous, incoming) {
   const byId = new Map(previous.map((message) => [message.id, message]));
@@ -14,6 +71,7 @@ function mergeMessages(previous, incoming) {
 
 function MatchChat({ onClose, match, userType, onSendProposal }) {
   const [supabase] = useState(createClient);
+  const openConversation = useChatNotifications()?.openConversation;
   const [messages, setMessages] = useState([]);
   const [newMessage, setNewMessage] = useState('');
   const [session, setSession] = useState(null);
@@ -33,9 +91,12 @@ function MatchChat({ onClose, match, userType, onSendProposal }) {
   useEffect(() => {
     let active = true;
     let channel;
+    let closeConversation;
 
     function reportLoadError(step, error) {
       if (!active) return;
+      closeConversation?.();
+      closeConversation = undefined;
       console.warn(`[Chat] Error al ${step}`, error);
       setLoadError({ step, code: error.code });
     }
@@ -89,6 +150,7 @@ function MatchChat({ onClose, match, userType, onSendProposal }) {
           setMessages((previous) => mergeMessages(previous, data.slice().reverse()));
           setLoadError(null);
           setSession({ conversationId: conversation.id, userId: user.id });
+          closeConversation ??= openConversation?.(conversation.id);
         }
 
         try {
@@ -121,9 +183,10 @@ function MatchChat({ onClose, match, userType, onSendProposal }) {
     void initialize();
     return () => {
       active = false;
+      closeConversation?.();
       if (channel) void supabase.removeChannel(channel);
     };
-  }, [supabase, matchId, chatInstanceId, attempt]);
+  }, [supabase, matchId, chatInstanceId, attempt, openConversation]);
 
   async function handleSendMessage(event) {
     event.preventDefault();
