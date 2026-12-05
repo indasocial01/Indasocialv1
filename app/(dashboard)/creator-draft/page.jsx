@@ -31,6 +31,8 @@ const etiquetaEstado = (estado) => {
   switch (estado) {
     case "pending":
       return "Invitación pendiente";
+    case "adjustment_requested":
+      return "Ajuste solicitado";
     case "accepted":
       return "Colaboración aceptada";
     case "completed":
@@ -73,6 +75,8 @@ export default function CreatorDraftPage() {
         .select(`
           id,
           status,
+          offer_amount,
+          offer_version,
           campaign:campaigns!campaign_id (
             id,
             title,
@@ -87,6 +91,7 @@ export default function CreatorDraftPage() {
         .eq("creator_id", currentUser.id)
         .in("status", [
           "pending",
+          "adjustment_requested",
           "accepted",
           "completed",
         ])
@@ -105,6 +110,8 @@ export default function CreatorDraftPage() {
             ...propuesta.campaign,
             proposalId: propuesta.id,
             proposalStatus: propuesta.status,
+            offerAmount: propuesta.offer_amount ?? propuesta.campaign.budget,
+            offerVersion: propuesta.offer_version,
           }));
 
         setCampanas(lista);
@@ -141,59 +148,49 @@ export default function CreatorDraftPage() {
       return;
     }
 
-    if (!["accepted", "rejected"].includes(estado)) {
-      return;
-    }
-
     setProcesando(true);
     setError("");
     setMensaje("");
 
-    const { error: respuestaError } = await supabase
-      .from("proposals")
-      .update({
-        status: estado,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", propuesta.proposalId)
-      .eq("creator_id", currentUser.id)
-      .eq("status", "pending")
-      .select("id")
-      .single();
+    try {
+      const solicitaAjuste = estado === "adjustment_requested";
+      if (solicitaAjuste) {
+        const { error } = await supabase.rpc("negotiate_proposal", {
+          p_proposal_id: propuesta.proposalId,
+          p_offer_version: propuesta.offerVersion,
+        });
+        if (error) throw error;
+      } else {
+        const { data, error } = await supabase
+          .from("proposals")
+          .update({ status: estado, updated_at: new Date().toISOString() })
+          .eq("id", propuesta.proposalId)
+          .eq("creator_id", currentUser.id)
+          .eq("status", "pending")
+          .eq("offer_version", propuesta.offerVersion)
+          .select("id")
+          .maybeSingle();
 
-    if (respuestaError) {
-      setError(respuestaError.message);
+        if (error) throw error;
+        if (!data) throw new Error("La oferta cambió. Recarga para revisar el monto vigente.");
+      }
+
+      if (estado === "rejected") {
+        const restantes = campanas.filter((c) => c.proposalId !== propuesta.proposalId);
+        setCampanas(restantes);
+        setSeleccionada(restantes[0]?.proposalId || null);
+        setMensaje("Invitación rechazada.");
+      } else {
+        setCampanas((prev) => prev.map((c) =>
+          c.proposalId === propuesta.proposalId ? { ...c, proposalStatus: estado } : c
+        ));
+        setMensaje(solicitaAjuste ? "La marca ya puede revisar tu oferta." : "Invitación aceptada correctamente.");
+      }
+    } catch (err) {
+      setError(err.message || "No se pudo responder a la oferta.");
+    } finally {
       setProcesando(false);
-      return;
     }
-
-    if (estado === "accepted") {
-      setCampanas((prev) =>
-        prev.map((c) =>
-          c.proposalId === propuesta.proposalId
-            ? {
-                ...c,
-                proposalStatus: "accepted",
-              }
-            : c
-        )
-      );
-
-      setMensaje("Invitación aceptada correctamente.");
-    } else {
-      const restantes = campanas.filter(
-        (c) => c.proposalId !== propuesta.proposalId
-      );
-
-      setCampanas(restantes);
-      setSeleccionada(
-        restantes[0]?.proposalId || null
-      );
-
-      setMensaje("Invitación rechazada.");
-    }
-
-    setProcesando(false);
   };
 
   if (!isAuthReady) {
@@ -345,7 +342,7 @@ export default function CreatorDraftPage() {
                 </p>
 
                 <p className="mt-2 text-sm text-sky-300">
-                  {formatoMXN(c.budget)}
+                  {formatoMXN(c.offerAmount)}
                 </p>
 
                 <p className="mt-2 text-xs text-gray-400">
@@ -411,11 +408,11 @@ export default function CreatorDraftPage() {
             <div className="mt-6 grid gap-4 border-t border-slate-700 pt-5 sm:grid-cols-2">
               <div>
                 <p className="text-sm text-gray-400">
-                  Presupuesto
+                  Monto ofrecido
                 </p>
 
                 <p className="mt-1 text-xl font-bold">
-                  {formatoMXN(campana?.budget)}
+                  {formatoMXN(campana?.offerAmount)}
                 </p>
               </div>
 
@@ -458,6 +455,14 @@ export default function CreatorDraftPage() {
                       : "Aceptar invitación"}
                   </button>
 
+                  <button
+                    type="button"
+                    disabled={procesando}
+                    onClick={() => responderPropuesta("adjustment_requested")}
+                    className="rounded-lg border border-sky-500 px-5 py-3 font-semibold text-sky-300 hover:bg-sky-500/10 disabled:opacity-50"
+                  >
+                    Solicitar ajuste
+                  </button>
                   <button
                     type="button"
                     disabled={procesando}
