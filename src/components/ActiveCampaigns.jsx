@@ -39,7 +39,7 @@ const ActiveCampaigns = ({ userType }) => {
           .select(`
             *,
             proposals (
-              id, status, deliverable_url, creator_id,
+              id, status, offer_amount, deliverable_url, creator_id,
               creator:profiles!proposals_creator_id_fkey (full_name, phantom_address)
             )
           `)
@@ -68,7 +68,7 @@ const ActiveCampaigns = ({ userType }) => {
             brand:profiles!proposals_brand_id_fkey (full_name, avatar_url)
           `)
           .eq('creator_id', user.id)
-          .in('status', ['pending', 'accepted', 'completed', 'paid'])
+          .in('status', ['pending', 'adjustment_requested', 'accepted', 'completed', 'paid'])
           .order('created_at', { ascending: false });
 
         if (error) {
@@ -177,7 +177,7 @@ const ActiveCampaigns = ({ userType }) => {
   };
 
   // 1️⃣ EL CREADOR ACEPTA (Solo registra su wallet, no paga nada)
-  const handleUpdateStatus = async (proposalId, newStatus) => {
+  const handleUpdateStatus = async (proposal, newStatus) => {
     try {
       if (newStatus === 'accepted') {
         if (typeof window !== 'undefined' && window.phantom?.solana?.isPhantom) {
@@ -195,8 +195,11 @@ const ActiveCampaigns = ({ userType }) => {
       const { data: updated, error } = await supabase
         .from('proposals')
         .update({ status: newStatus })
-        .eq('id', proposalId)
-        .select();
+        .eq('id', proposal.id)
+        .eq('creator_id', currentUserId)
+        .eq('status', 'pending')
+        .eq('offer_version', proposal.offer_version)
+        .select('id');
 
       if (error) throw error;
       if (!updated || updated.length === 0) {
@@ -344,6 +347,7 @@ const ActiveCampaigns = ({ userType }) => {
             const activeProposal = isBrand && item.proposals?.length > 0 ? item.proposals[0] : (!isBrand ? item : null);
             const proposalStatus = activeProposal ? activeProposal.status : (isBrand ? campaignData.status : item.status);
             const creatorInfo = activeProposal?.creator;
+            const offerAmount = activeProposal?.offer_amount ?? campaignData.budget;
 
             return (
               <div key={item.id} className={`bg-gray-900 border ${proposalStatus === 'paid' ? 'border-green-500/50' : 'border-cyan-500/30'} rounded-2xl p-6 relative flex flex-col h-full hover:shadow-lg transition-all`}>
@@ -363,6 +367,7 @@ const ActiveCampaigns = ({ userType }) => {
                   proposalStatus === 'paid' ? 'bg-green-500/20 text-green-400' : 'bg-gray-800 text-gray-400'}`}>
                   {proposalStatus === 'paid' ? <CheckCircle size={12} /> : <Clock size={12} />}
                   {proposalStatus === 'pending' ? 'Nueva Solicitud' :
+                   proposalStatus === 'adjustment_requested' ? 'Ajuste solicitado' :
                    proposalStatus === 'accepted' ? 'En Progreso' :
                    proposalStatus === 'completed' ? 'Entregado (Esperando Revisión)' :
                    proposalStatus === 'paid' ? 'Finalizada y Pagada' :
@@ -377,8 +382,8 @@ const ActiveCampaigns = ({ userType }) => {
                   <div className="flex items-center gap-1 text-green-400 font-semibold">
                     <DollarSign size={16} />
                     {campaignData.budget_currency === 'MXN'
-                      ? `${Number(campaignData.budget).toLocaleString('es-MX')} MXN`
-                      : `${campaignData.budget} INDT`}
+                      ? `${Number(offerAmount).toLocaleString('es-MX')} MXN`
+                      : `${offerAmount} INDT`}
                   </div>
                 </div>
 
@@ -387,15 +392,15 @@ const ActiveCampaigns = ({ userType }) => {
                   <div className="mt-auto">
                     {proposalStatus === 'pending' && (
                       <div className="flex gap-3">
-                        <button onClick={() => handleUpdateStatus(item.id, 'accepted')} className="flex-1 py-2.5 bg-gradient-to-r from-green-500 to-emerald-600 text-white rounded-xl font-semibold hover:from-green-600 text-sm">Aceptar Campaña</button>
-                        <button onClick={() => handleUpdateStatus(item.id, 'rejected')} className="flex-1 py-2.5 bg-red-500/10 border border-red-500/30 text-red-400 rounded-xl font-semibold hover:bg-red-500/20 text-sm">Declinar</button>
+                        <button onClick={() => handleUpdateStatus(item, 'accepted')} className="flex-1 py-2.5 bg-gradient-to-r from-green-500 to-emerald-600 text-white rounded-xl font-semibold hover:from-green-600 text-sm">Aceptar Campaña</button>
+                        <button onClick={() => handleUpdateStatus(item, 'rejected')} className="flex-1 py-2.5 bg-red-500/10 border border-red-500/30 text-red-400 rounded-xl font-semibold hover:bg-red-500/20 text-sm">Declinar</button>
                       </div>
                     )}
                     {proposalStatus === 'accepted' && (
                       <button onClick={() => { setSelectedProposalId(item.id); setShowDeliverable(true); }} className="w-full py-3 bg-gradient-to-r from-cyan-500 to-blue-600 text-white rounded-xl font-semibold flex justify-center items-center gap-2 shadow-lg shadow-cyan-500/20"><Upload size={16} /> Subir Producto</button>
                     )}
                     {proposalStatus === 'completed' && <p className="text-yellow-400 text-sm font-semibold text-center italic p-3 bg-yellow-950/20 rounded-xl border border-yellow-500/20">⏳ Video enviado. Esperando revisión y pago en INDT de la marca...</p>}
-                    {proposalStatus === 'paid' && <p className="text-green-400 text-sm font-bold text-center p-3 bg-green-950/20 rounded-xl border border-green-500/20">✅ ¡Pago de {campaignData.budget} INDT Recibido!</p>}
+                    {proposalStatus === 'paid' && <p className="text-green-400 text-sm font-bold text-center p-3 bg-green-950/20 rounded-xl border border-green-500/20">✅ ¡Pago de {offerAmount} INDT Recibido!</p>}
                   </div>
                 )}
 
@@ -432,8 +437,8 @@ const ActiveCampaigns = ({ userType }) => {
                         <a href={activeProposal.deliverable_url} target="_blank" rel="noreferrer" className="w-full py-2.5 bg-gray-800 text-cyan-400 rounded-xl font-semibold flex justify-center items-center gap-2 hover:bg-gray-700 transition-all border border-cyan-500/20"><LinkIcon size={16} /> 1. Ver Entregable del Creador</a>
 
                         {campaignData.budget_currency !== 'MXN' ? (
-                          <button onClick={() => handleReleasePayment(activeProposal.id, creatorInfo?.phantom_address, campaignData.budget)} className="w-full py-3 bg-gradient-to-r from-green-500 to-emerald-600 text-white rounded-bold hover:scale-[1.02] flex justify-center items-center gap-2 shadow-lg shadow-green-500/20 transition-all">
-                            <ShieldCheck size={18} /> 2. Aprobar y Pagar ({campaignData.budget} INDT)
+                          <button onClick={() => handleReleasePayment(activeProposal.id, creatorInfo?.phantom_address, offerAmount)} className="w-full py-3 bg-gradient-to-r from-green-500 to-emerald-600 text-white rounded-bold hover:scale-[1.02] flex justify-center items-center gap-2 shadow-lg shadow-green-500/20 transition-all">
+                            <ShieldCheck size={18} /> 2. Aprobar y Pagar ({offerAmount} INDT)
                           </button>
                         ) : (
                           <p className="text-gray-400 text-sm">Pago en MXN pendiente de integración. No se realizará ninguna transferencia.</p>

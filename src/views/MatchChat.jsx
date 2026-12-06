@@ -9,11 +9,14 @@ import { loadAcceptedMatches } from '../components/loadAcceptedMatches';
 
 export default function MatchChat({ userId, userType }) {
   const [supabase] = useState(createClient);
-  const unreadByMatch = useChatNotifications()?.unreadByMatch;
+  const notifications = useChatNotifications();
+  const unreadByMatch = notifications?.unreadByMatch;
+  const unreadCount = notifications?.unreadCount;
   const [result, setResult] = useState(null);
   const [selectedMatch, setSelectedMatch] = useState(null);
-  const [proposalMatch, setProposalMatch] = useState(null);
+  const [proposal, setProposal] = useState(null);
   const [attempt, setAttempt] = useState(0);
+  const [adjustmentCreators, setAdjustmentCreators] = useState(() => new Set());
 
   useEffect(() => {
     if (!userId) return;
@@ -30,9 +33,40 @@ export default function MatchChat({ userId, userType }) {
     return () => { active = false; };
   }, [supabase, userId, attempt]);
 
+  useEffect(() => {
+    if (!userId || userType !== 'brand') return;
+    let active = true;
+    let latestRequest = 0;
+
+    async function loadAdjustmentCreators() {
+      const request = ++latestRequest;
+      const { data, error } = await supabase
+        .from('proposals')
+        .select('creator_id')
+        .eq('brand_id', userId)
+        .eq('status', 'adjustment_requested');
+      if (active && request === latestRequest && !error) {
+        setAdjustmentCreators(new Set(data.map(({ creator_id }) => creator_id)));
+      }
+    }
+
+    void loadAdjustmentCreators();
+    window.addEventListener('focus', loadAdjustmentCreators);
+    return () => {
+      active = false;
+      window.removeEventListener('focus', loadAdjustmentCreators);
+    };
+  }, [supabase, userId, userType, unreadCount, proposal, selectedMatch]);
+
   const conversations = (result?.matches ?? [])
-    .map((match) => ({ match, unread: unreadByMatch?.get(String(match.id)) ?? 0 }))
-    .sort((left, right) => Number(right.unread > 0) - Number(left.unread > 0));
+    .map((match) => ({
+      match,
+      unread: unreadByMatch?.get(String(match.id)) ?? 0,
+      needsAdjustment: userType === 'brand' && adjustmentCreators.has(match.profile.id),
+    }))
+    .sort((left, right) =>
+      Number(right.needsAdjustment || right.unread > 0) - Number(left.needsAdjustment || left.unread > 0)
+    );
 
   return (
     <main className="min-w-0 flex-1 p-4 text-white md:p-8">
@@ -51,17 +85,18 @@ export default function MatchChat({ userId, userType }) {
         <p className="text-gray-400">Tus matches aceptados aparecerán aquí.</p>
       )}
       <ul className="max-w-2xl space-y-3">
-        {conversations.map(({ match, unread }) => (
+        {conversations.map(({ match, unread, needsAdjustment }) => (
           <li key={match.id}>
             <button
               type="button"
               onClick={() => setSelectedMatch(match)}
-              className={`flex w-full items-center gap-3 rounded-xl border bg-gray-900 p-4 text-left hover:border-cyan-500 ${unread ? 'border-cyan-500/60' : 'border-gray-800'}`}
+              className={`flex w-full items-center gap-3 rounded-xl border bg-gray-900 p-4 text-left hover:border-cyan-500 ${unread || needsAdjustment ? 'border-cyan-500/60' : 'border-gray-800'}`}
             >
               <span className={`flex size-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br font-bold ${match.profile.color}`}>
                 {match.profile.logo}
               </span>
               <span className="min-w-0 flex-1 truncate font-semibold">{match.profile.name}</span>
+              {needsAdjustment && <span className="shrink-0 text-xs text-cyan-300">Ajuste solicitado</span>}
               <MessageCircle size={20} className="shrink-0 text-cyan-400" aria-hidden="true" />
               <UnreadChatBadge count={unread} />
             </button>
@@ -73,16 +108,14 @@ export default function MatchChat({ userId, userType }) {
         match={selectedMatch}
         userType={userType}
         onClose={() => setSelectedMatch(null)}
-        onSendProposal={(match) => {
-          setSelectedMatch(null);
-          setProposalMatch(match);
-        }}
+        onSendProposal={(match, adjustmentId) => setProposal({ match, adjustmentId })}
       />
       <ProposalModal
-        isOpen={Boolean(proposalMatch)}
-        match={proposalMatch}
+        isOpen={Boolean(proposal)}
+        match={proposal?.match}
+        adjustmentId={proposal?.adjustmentId}
         userType={userType}
-        onClose={() => setProposalMatch(null)}
+        onClose={() => setProposal(null)}
       />
     </main>
   );

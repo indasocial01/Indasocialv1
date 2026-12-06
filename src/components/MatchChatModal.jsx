@@ -353,7 +353,7 @@ function MatchChat({ onClose, match, userType, onSendProposal }) {
                 className="px-4 py-2 bg-gradient-to-r from-purple-500 to-pink-500 text-white text-sm font-semibold rounded-lg flex items-center gap-2 hover:from-purple-600 hover:to-pink-600 transition-all"
               >
                 <FileText size={16} />
-                <span className="hidden sm:inline">Enviar Propuesta</span>
+                <span className="hidden sm:inline">Propuestas</span>
               </button>
             )}
             <button type="button" aria-label="Cerrar chat" onClick={onClose} className="p-2 text-gray-400 hover:text-white hover:bg-gray-800 rounded-full transition-all">
@@ -397,6 +397,11 @@ function MatchChat({ onClose, match, userType, onSendProposal }) {
                   >
                     {(!msg.attachment || msg.body !== attachmentOnlyBody) && (
                       <p className="break-words">{msg.body}</p>
+                    )}
+                    {userType === 'brand' && !isMine && msg.proposal_adjustment_id && (
+                      <button type="button" onClick={() => onSendProposal(match, msg.proposal_adjustment_id)} className="mt-2 rounded-lg border border-cyan-500/50 px-3 py-1 font-semibold text-cyan-200">
+                        Editar oferta
+                      </button>
                     )}
                     {msg.attachment && (
                       <button
