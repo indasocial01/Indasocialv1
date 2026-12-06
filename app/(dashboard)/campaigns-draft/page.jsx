@@ -21,6 +21,38 @@ function monto(valor, moneda) {
   const numero = Number(valor ?? 0).toLocaleString("es-MX");
   return moneda === "MXN" ? `$${numero} MXN` : `${numero} INDT`;
 }
+function DistribucionPago({ importe, moneda }) {
+  const totalCentavos = Math.round(Number(importe) * 100);
+  if (moneda !== "MXN" || !Number.isFinite(totalCentavos) || totalCentavos <= 0) {
+    return null;
+  }
+
+  const comisionCentavos = Math.round(totalCentavos / 5);
+  const pesos = (centavos) =>
+    (centavos / 100).toLocaleString("es-MX", { style: "currency", currency: "MXN" });
+
+  return (
+    <section className="mt-3 rounded-xl border border-purple-500/30 bg-purple-950/20 p-3">
+      <h4 className="mb-2 text-sm font-semibold text-purple-200">
+        Distribución estimada del pago
+      </h4>
+      <dl className="space-y-1 text-sm">
+        <div className="flex justify-between gap-4">
+          <dt>Total que paga la marca</dt>
+          <dd>{pesos(totalCentavos)}</dd>
+        </div>
+        <div className="flex justify-between gap-4">
+          <dt>Comisión IndaSocial (20%)</dt>
+          <dd>{pesos(comisionCentavos)}</dd>
+        </div>
+        <div className="flex justify-between gap-4 font-semibold text-purple-200">
+          <dt>Para el creador, antes de impuestos</dt>
+          <dd>{pesos(totalCentavos - comisionCentavos)}</dd>
+        </div>
+      </dl>
+    </section>
+  );
+}
 
 export default function CampaignsDraftPage() {
   const { currentUser } = useAuth();
@@ -150,6 +182,9 @@ export default function CampaignsDraftPage() {
                   </label>
                 ))}
               </div>
+              {destinatarios.length > 0 && (
+                <DistribucionPago importe={campana.budget} moneda={campana.budget_currency} />
+              )}
               <button type="submit" disabled={ocupado || !destinatarios.length} className={boton}>Enviar propuesta</button>
             </form>}
 
@@ -169,6 +204,12 @@ export default function CampaignsDraftPage() {
                       </p>
                       {p.status === "adjustment_requested" && p.requested_amount != null &&
                         <p className="text-sm text-purple-200">Solicitó {monto(p.requested_amount, campana.budget_currency)}</p>}
+                        {!["rejected", "withdrawn"].includes(p.status) && (
+                          <DistribucionPago
+                            importe={p.offer_amount ?? campana.budget}
+                            moneda={campana.budget_currency}
+                          />
+                        )}
                     </div>
                     <div className="flex flex-wrap gap-2">
                       {p.status === "adjustment_requested" && (
