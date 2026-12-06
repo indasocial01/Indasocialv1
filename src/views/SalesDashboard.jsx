@@ -93,7 +93,7 @@ const SalesDashboard = ({ userType }) => {
           
           if (proposals) {
             proposals.forEach(p => {
-              const amt = Number(p.campaigns?.budget) || 0;
+              const amt = Number(p.offer_amount ?? p.campaigns?.budget) || 0;
               const d = new Date(p.created_at);
               const mIdx = last6Months.findIndex(m => m.month === monthNames[d.getMonth()] && m.year === d.getFullYear());
 

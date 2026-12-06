@@ -20,7 +20,7 @@ const ConnectBrands = ({ userType }) => {
   const [viewMode, setViewMode] = useState('swipe'); // swipe, matches, or campaigns
   const [matches, setMatches] = useState([]);
   const [selectedMatch, setSelectedMatch] = useState(null);
-  const [showProposal, setShowProposal] = useState(false);
+  const [proposal, setProposal] = useState(null);
   const [showChat, setShowChat] = useState(false);
   const [showMatchNotification, setShowMatchNotification] = useState(false);
   const [latestMatch, setLatestMatch] = useState(null);
@@ -95,10 +95,8 @@ const ConnectBrands = ({ userType }) => {
     setShowChat(true);
   };
 
-  const handleSendProposal = (match) => {
-    setSelectedMatch(match);
-    setShowChat(false);
-    setShowProposal(true);
+  const handleSendProposal = (match, adjustmentId) => {
+    setProposal({ match, adjustmentId });
   };
 
   // 🚀 LÓGICA DIRECTA CON PHANTOM (DEVNET) Y GUARDADO EN BASE DE DATOS
@@ -352,9 +350,10 @@ const ConnectBrands = ({ userType }) => {
 
       {/* Proposal Modal */}
       <ProposalModal
-        isOpen={showProposal}
-        onClose={() => setShowProposal(false)}
-        match={selectedMatch}
+        isOpen={Boolean(proposal)}
+        onClose={() => setProposal(null)}
+        match={proposal?.match}
+        adjustmentId={proposal?.adjustmentId}
         userType={userType}
         onAccept={handleAcceptProposal}
         onReject={handleRejectProposal}

@@ -323,6 +323,18 @@ export default function CreatorDraftPage() {
       {/* CAMPAÑAS ASIGNADAS */}
       {!cargando && !error && campanas.length > 0 && (
         <div className="grid gap-6 lg:grid-cols-3">
+        {campana && (
+          <div className="lg:col-span-3">
+            <CampaignTimeline
+              status={campana.status}
+              deliverables={campana.deliverables}
+              collaborationStatus={
+                campana.proposalStatus === "completed" ? "delivered" : campana.proposalStatus
+              }
+              variant="creator"
+            />
+          </div>
+        )}
 
           {/* LISTA DE COLABORACIONES */}
           <section className="space-y-3">
@@ -400,17 +412,7 @@ export default function CreatorDraftPage() {
               </p>
             </div>
 
-            {/* ENTREGABLES */}
-            <div className="mt-6 rounded-xl border border-slate-700 bg-[#0b1628] p-4">
-              <p className="text-sm font-semibold text-white">
-                Entregables solicitados
-              </p>
-
-              <p className="mt-2 whitespace-pre-wrap text-sm text-gray-300">
-                {campana?.deliverables ||
-                  "Sin entregables registrados."}
-              </p>
-            </div>
+            {/* ?? */}
 
             {/* PRESUPUESTO Y FECHA */}
             <div className="mt-6 grid gap-4 border-t border-slate-700 pt-5 sm:grid-cols-2">
@@ -518,23 +520,13 @@ export default function CreatorDraftPage() {
               <p className="mt-4 text-sm text-sky-300">Monto solicitado: {formatoMonto(campana.requestedAmount, campana.budget_currency)}</p>
             )}
 
-            {/* COLABORACIÓN ACEPTADA */}
-            {campana?.proposalStatus === "accepted" && (
-                <div className="mt-6">
-                    <CampaignTimeline
-                    status={campana.status}
-                    deliverables={campana.deliverables}
-                    collaborationStatus={campana.proposalStatus}
-                    variant="creator"
-                    />
-                </div>
-                )}
+            {/* ?? */}
 
             {/* FINALIZADA */}
             {campana?.proposalStatus === "completed" && (
               <div className="mt-6 rounded-xl border border-slate-600 bg-slate-800/40 p-5">
                 <p className="font-semibold text-gray-200">
-                  Colaboración finalizada
+                  Entregable enviado
                 </p>
               </div>
             )}

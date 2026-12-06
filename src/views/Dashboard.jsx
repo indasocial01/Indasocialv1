@@ -98,10 +98,10 @@ const Dashboard = ({ userType }) => {
         // ==========================================
         } else {
           // Traer Propuestas (Trabajos)
-          const { data: proposals } = await supabase.from('proposals').select('id, created_at, status, campaigns(title, budget)').eq('creator_id', user.id);
+          const { data: proposals } = await supabase.from('proposals').select('id, created_at, status, offer_amount, campaigns(title, budget)').eq('creator_id', user.id);
           if (proposals) {
             const completedProposals = proposals.filter(p => p.status === 'completed');
-            totalEarnings = completedProposals.reduce((acc, curr) => acc + (Number(curr.campaigns?.budget) || 0), 0);
+            totalEarnings = completedProposals.reduce((acc, curr) => acc + (Number(curr.offer_amount ?? curr.campaigns?.budget) || 0), 0);
             activeProjects = proposals.filter(p => p.status === 'accepted' || p.status === 'pending').length;
             growthVal = completedProposals.length > 0 ? 25 : 0;
 

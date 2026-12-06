@@ -60,8 +60,14 @@ export default function CampaignTimeline({
 
   if (status === "cancelled") {
     mensaje = "La campaña fue cancelada.";
+    } else if (collaborationStatus === "adjustment_requested") {
+    mensaje = variant === "creator"
+      ? "La marca está revisando tu solicitud de ajuste."
+      : "El creador solicitó un ajuste. Revisa la propuesta.";
   } else if (collaborationStatus === "pending") {
-    mensaje = "Invitación enviada. Falta que el creador responda.";
+    mensaje = variant === "creator"
+      ? "Revisa la invitación para aceptar, rechazar o solicitar un ajuste."
+      : "Invitación enviada. Falta que el creador responda.";
   } else if (collaborationStatus === "accepted") {
     mensaje =
       "Colaboración aceptada. Pendiente de documentación y siguientes pasos";
@@ -79,11 +85,13 @@ export default function CampaignTimeline({
       "Campaña publicada. Pendiente de una colaboración aceptada.";
   }
 
-  const etiqueta =
+    const etiqueta =
     etapaActual >= 0
       ? etapas[etapaActual].nombre
       : collaborationStatus === "pending"
       ? "Invitación pendiente"
+      : collaborationStatus === "adjustment_requested"
+      ? "Ajuste solicitado"
       : estadosCampana[status] || "Sin estado";
 
   return (

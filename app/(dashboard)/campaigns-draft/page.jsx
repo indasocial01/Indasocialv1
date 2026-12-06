@@ -1,180 +1,204 @@
-
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/src/context/AuthContext";
 import { createClient } from "@/utils/supabase/client";
 import CampaignTimeline from "@/src/components/CampaignTimeline";
+import ProposalModal from "@/src/components/ProposalModal";
+import { loadAcceptedMatches } from "@/src/components/loadAcceptedMatches";
 
-const formatoMXN = (valor) =>
-  Number(valor || 0).toLocaleString("es-MX", {
-    style: "currency",
-    currency: "MXN",
-  });
+const estados = {
+  draft: "Borrador", active: "Publicada", cancelled: "Cancelada",
+  pending: "Pendiente", adjustment_requested: "Ajuste solicitado",
+  accepted: "Aceptada", completed: "Entregada", paid: "Pagada",
+  rejected: "Rechazada", withdrawn: "Retirada",
+};
+const estadosRetirables = ["pending", "adjustment_requested"];
+const estadosEliminables = [...estadosRetirables, "rejected", "withdrawn"];
+const boton = "rounded-lg border border-purple-500/40 px-3 py-2 text-sm font-semibold text-purple-200 disabled:opacity-50";
+
+function monto(valor, moneda) {
+  const numero = Number(valor ?? 0).toLocaleString("es-MX");
+  return moneda === "MXN" ? `$${numero} MXN` : `${numero} INDT`;
+}
 
 export default function CampaignsDraftPage() {
   const { currentUser } = useAuth();
   const [supabase] = useState(() => createClient());
-
-  const [campanas, setCampanas] = useState([]);
+  const [campanas, setCampanas] = useState(null);
+  const [matches, setMatches] = useState([]);
   const [seleccionada, setSeleccionada] = useState(null);
-  const [cargando, setCargando] = useState(true);
+  const [destinatarios, setDestinatarios] = useState([]);
+  const [editando, setEditando] = useState(null);
+  const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState("");
+  const [mensaje, setMensaje] = useState("");
+  const brandId = currentUser?.type === "brand" ? currentUser.id : null;
+
+  const consultarCampanas = useCallback(async () => {
+    const { data, error } = await supabase.from("campaigns").select(`
+      id, title, description, budget, budget_currency, status, deliverables,
+      proposals(id, creator_id, status, offer_amount, requested_amount,
+        creator:profiles!proposals_creator_id_fkey(full_name))
+    `).eq("brand_id", brandId).order("created_at", { ascending: false });
+
+    if (error) throw error;
+    return data;
+  }, [brandId, supabase]);
 
   useEffect(() => {
-    if (!currentUser?.id || currentUser.type !== "brand") {
-      return;
+    if (!brandId) return;
+    consultarCampanas().then(setCampanas).catch((err) => setError(err.message));
+    loadAcceptedMatches(supabase, brandId).then(setMatches).catch((err) => setError(err.message));
+  }, [brandId, supabase, consultarCampanas]);
+
+  if (!brandId) return <main className="p-8 text-white">Esta vista corresponde a las marcas.</main>;
+
+  const campana = campanas?.find((c) => c.id === seleccionada) ?? campanas?.[0];
+  const propuestas = campana?.proposals ?? [];
+  const yaInvitados = new Set(propuestas.filter((p) =>
+    !["rejected", "withdrawn"].includes(p.status)).map((p) => p.creator_id));
+  const porEnviar = matches.filter((m) => !yaInvitados.has(m.profile.id));
+  const puedeEliminar = campana && ["draft", "active", "cancelled"].includes(campana.status)
+    && propuestas.every((p) => estadosEliminables.includes(p.status));
+
+  async function gestionar(accion, extra = {}) {
+    setOcupado(true);
+    setError("");
+    setMensaje("");
+    try {
+      const { data, error } = await supabase.rpc("manage_brand_campaign", {
+        p_campaign_id: campana.id, p_action: accion, ...extra,
+      });
+      if (error) throw error;
+      setDestinatarios([]);
+      setMensaje({
+        send: data ? `Propuestas enviadas: ${data}.` : "Los creadores seleccionados ya tienen una propuesta.",
+        withdraw: "Propuesta retirada.",
+        delete: "Campaña eliminada.",
+      }[accion]);
+      setCampanas(await consultarCampanas());
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setOcupado(false);
     }
-
-    async function cargarCampanas() {
-      setCargando(true);
-      setError("");
-
-      const { data, error } = await supabase
-        .from("campaigns")
-        .select(
-          "id, title, description, budget, status, deliverables, proposals(status)"
-        )
-        .eq("brand_id", currentUser.id)
-        .order("created_at", { ascending: false });
-
-      if (error) {
-        setError(error.message);
-      } else {
-        setCampanas(data || []);
-        setSeleccionada(data?.[0]?.id || null);
-      }
-
-      setCargando(false);
-    }
-
-    cargarCampanas();
-  }, [currentUser?.id, currentUser?.type, supabase]);
-
-  if (currentUser?.type !== "brand") {
-    return (
-      <main className="flex-1 p-8 text-white">
-        Esta vista corresponde a las marcas.
-      </main>
-    );
   }
 
-  const campana = campanas.find(
-    (c) => c.id === seleccionada
-  );
-
   return (
-    <main className="min-w-0 flex-1 bg-[#0b0b16] p-5 text-white md:p-8">
-      <header className="mb-8">
-        <p className="text-sm font-semibold text-purple-400">
-          INDASOCIAL
-        </p>
+    <main className="min-w-0 flex-1 space-y-6 bg-[#0b0b16] p-5 text-white md:p-8">
+      <h1 className="text-3xl font-bold">Gestión de campañas</h1>
+      {error && <p role="alert" className="text-red-300">{error}</p>}
+      {mensaje && <p role="status" className="text-emerald-300">{mensaje}</p>}
+      {!campanas && !error && <p>Cargando campañas…</p>}
+      {campanas?.length === 0 && <p>No tienes campañas registradas.</p>}
 
-        <h1 className="mt-2 text-3xl font-bold">
-          Gestión de campañas
-        </h1>
+      {campana && <>
+        <CampaignTimeline
+          status={campana.status}
+          deliverables={campana.deliverables}
+          collaborationStatus={propuestas.some((p) => p.status === "accepted") ? "accepted" : null}
+        />
+        <div className="grid gap-6 lg:grid-cols-3">
+          <section className="space-y-3">
+            <h2 className="text-xl font-semibold">Mis campañas</h2>
+            {campanas.map((c) => {
+              const ajustes = c.proposals.filter((p) => p.status === "adjustment_requested").length;
+              return (
+                <button key={c.id} type="button" disabled={ocupado} onClick={() => {
+                  setSeleccionada(c.id);
+                  setDestinatarios([]);
+                  setMensaje("");
+                }} className={`w-full rounded-xl border p-4 text-left ${c.id === campana.id
+                  ? "border-purple-500 bg-purple-950/40" : "border-gray-700 bg-[#151526]"}`}>
+                  <span className="block font-semibold">{c.title}</span>
+                  <span className="text-sm text-gray-300">
+                    {estados[c.status] ?? c.status}{ajustes > 0 && ` · Ajustes: ${ajustes}`}
+                  </span>
+                </button>
+              );
+            })}
+          </section>
 
-        <p className="mt-2 text-gray-400">
-          Consulta tus campañas, entregables y progreso.
-        </p>
-      </header>
-
-      {cargando && <p>Cargando campañas...</p>}
-
-      {error && (
-        <p className="text-red-400">
-          Error: {error}
-        </p>
-      )}
-
-      {!cargando &&
-        !error &&
-        campanas.length === 0 && (
-          <p>No tienes campañas registradas.</p>
-        )}
-
-      {!cargando &&
-        !error &&
-        campanas.length > 0 && (
-          <div className="space-y-6">
-
-            {/* TIMELINE HORIZONTAL */}
-            {campana && (
-              <CampaignTimeline
-                status={campana.status}
-                deliverables={campana.deliverables}
-                collaborationStatus={
-                  campana.proposals?.some(
-                    (p) => p.status === "accepted"
-                  )
-                    ? "accepted"
-                    : null
-                }
-              />
-            )}
-
-            {/* CAMPAÑAS Y DETALLE */}
-            <div className="grid gap-6 lg:grid-cols-3">
-
-              {/* Lista de campañas */}
-              <section className="space-y-3">
-                <h2 className="text-xl font-semibold">
-                  Mis campañas
-                </h2>
-
-                {campanas.map((c) => (
-                  <button
-                    key={c.id}
-                    onClick={() => setSeleccionada(c.id)}
-                    className={`w-full rounded-xl border p-4 text-left ${
-                      seleccionada === c.id
-                        ? "border-purple-500 bg-purple-950/40"
-                        : "border-gray-700 bg-[#151526]"
-                    }`}
-                  >
-                    <p className="font-semibold">
-                      {c.title}
-                    </p>
-
-                    <p className="mt-2 text-sm text-gray-400">
-                      {formatoMXN(c.budget)}
-                    </p>
-                  </button>
-                ))}
-              </section>
-
-              {/* Detalle de campaña */}
-              <section className="rounded-2xl border border-[#34304f] bg-[#151526] p-6 lg:col-span-2">
-                <p className="mb-2 text-xs font-bold uppercase tracking-wider text-purple-400">
-                  Detalle de campaña
-                </p>
-
-                <h2 className="mb-3 text-2xl font-bold">
-                  {campana?.title}
-                </h2>
-
-                <p className="mb-2 text-sm text-gray-400">
-                  Brief
-                </p>
-
-                <p className="mb-6 whitespace-pre-wrap text-gray-200">
-                  {campana?.description ||
-                    "Sin brief registrado."}
-                </p>
-
-                <div className="border-t border-[#34304f] pt-5">
-                  <p className="text-sm text-gray-400">
-                    Presupuesto
-                  </p>
-
-                  <p className="mt-1 text-2xl font-bold">
-                    {formatoMXN(campana?.budget)}
-                  </p>
-                </div>
-              </section>
+          <section className="min-w-0 space-y-5 rounded-2xl border border-[#34304f] bg-[#151526] p-5 lg:col-span-2">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 className="text-2xl font-bold">{campana.title}</h2>
+                <p className="text-sm text-purple-200">Presupuesto: {monto(campana.budget, campana.budget_currency)}</p>
+              </div>
+              {puedeEliminar && (
+                <button type="button" disabled={ocupado} className="rounded-lg border border-red-500/40 px-3 py-2 text-sm text-red-300" onClick={() => {
+                  if (window.confirm(`¿Eliminar «${campana.title}» y sus ${propuestas.length} propuestas?`)) void gestionar("delete");
+                }}>Eliminar campaña</button>
+              )}
             </div>
-          </div>
-        )}
+            {campana.description && <p className="whitespace-pre-wrap text-sm text-gray-300">{campana.description}</p>}
+
+            {campana.status === "active" && <form className="space-y-3 border-t border-gray-700 pt-4" onSubmit={(e) => {
+              e.preventDefault();
+              void gestionar("send", { p_creator_ids: destinatarios });
+            }}>
+              <h3 className="font-semibold">Enviar a creadores</h3>
+              {porEnviar.length === 0 && <p className="text-sm text-gray-400">Sin matches disponibles para esta campaña.</p>}
+              <div className="flex flex-wrap gap-3">
+                {porEnviar.map(({ profile }) => (
+                  <label key={profile.id} className="flex items-center gap-2 rounded-lg bg-black/20 px-3 py-2 text-sm">
+                    <input type="checkbox" disabled={ocupado} checked={destinatarios.includes(profile.id)} onChange={(e) => {
+                      setDestinatarios(e.target.checked ? [...destinatarios, profile.id] : destinatarios.filter((id) => id !== profile.id));
+                    }} />
+                    {profile.name}
+                  </label>
+                ))}
+              </div>
+              <button type="submit" disabled={ocupado || !destinatarios.length} className={boton}>Enviar propuesta</button>
+            </form>}
+
+            <div className="space-y-3 border-t border-gray-700 pt-4">
+              <h3 className="font-semibold">Propuestas enviadas</h3>
+              {propuestas.length === 0 && <p className="text-sm text-gray-400">Aún no hay propuestas.</p>}
+              {propuestas.map((p) => {
+                const nombre = p.creator?.full_name
+                  ?? matches.find((m) => m.profile.id === p.creator_id)?.profile.name
+                  ?? "Creador";
+                return (
+                  <div key={p.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-gray-700 p-3">
+                    <div>
+                      <p className="font-semibold">{nombre}</p>
+                      <p className="text-sm text-gray-300">
+                        {estados[p.status] ?? p.status} · {monto(p.offer_amount ?? campana.budget, campana.budget_currency)}
+                      </p>
+                      {p.status === "adjustment_requested" && p.requested_amount != null &&
+                        <p className="text-sm text-purple-200">Solicitó {monto(p.requested_amount, campana.budget_currency)}</p>}
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {p.status === "adjustment_requested" && (
+                        <button type="button" disabled={ocupado} className={boton} onClick={() =>
+                          setEditando({ id: p.id, profile: { id: p.creator_id, name: nombre } })}>Editar oferta</button>
+                      )}
+                      {estadosRetirables.includes(p.status) && (
+                        <button type="button" disabled={ocupado} className="px-2 text-sm text-red-300" onClick={() => {
+                          if (window.confirm(`¿Retirar la propuesta para ${nombre}?`)) void gestionar("withdraw", { p_proposal_id: p.id });
+                        }}>Retirar</button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        </div>
+      </>}
+
+      <ProposalModal
+        isOpen={Boolean(editando)}
+        userType="brand"
+        match={editando}
+        adjustmentId={editando?.id}
+        onClose={() => {
+          setEditando(null);
+          consultarCampanas().then(setCampanas).catch((err) => setError(err.message));
+        }}
+      />
     </main>
   );
 }
