@@ -65,6 +65,8 @@ export default function CampaignsDraftPage() {
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState("");
   const [mensaje, setMensaje] = useState("");
+  const [ocultas, setOcultas] = useState([]);
+  const [verOcultas, setVerOcultas] = useState(false);
   const brandId = currentUser?.type === "brand" ? currentUser.id : null;
 
   const consultarCampanas = useCallback(async () => {
@@ -80,7 +82,18 @@ export default function CampaignsDraftPage() {
 
   useEffect(() => {
     if (!brandId) return;
-    consultarCampanas().then(setCampanas).catch((err) => setError(err.message));
+    consultarCampanas().then((data) => {
+      setCampanas(data);
+      try {
+        const guardadas = JSON.parse(
+          localStorage.getItem(`indasocial:propuestas-ocultas:${brandId}`) ?? "[]"
+        );
+        setOcultas(Array.isArray(guardadas) ? guardadas : []);
+      } catch {
+        setOcultas([]);
+      }
+    }).catch((err) => setError(err.message));
+
     loadAcceptedMatches(supabase, brandId).then(setMatches).catch((err) => setError(err.message));
   }, [brandId, supabase, consultarCampanas]);
 
@@ -88,6 +101,22 @@ export default function CampaignsDraftPage() {
 
   const campana = campanas?.find((c) => c.id === seleccionada) ?? campanas?.[0];
   const propuestas = campana?.proposals ?? [];
+  const estaOculta = (p) => p.status === "rejected" && ocultas.includes(p.id);
+  const totalOcultas = propuestas.filter(estaOculta).length;
+  const propuestasVisibles = verOcultas ? propuestas : propuestas.filter((p) => !estaOculta(p));
+
+  function alternarPropuestaOculta(id) {
+    const siguientes = ocultas.includes(id)
+      ? ocultas.filter((guardado) => guardado !== id)
+      : [...ocultas, id];
+
+    setOcultas(siguientes);
+    try {
+      localStorage.setItem(`indasocial:propuestas-ocultas:${brandId}`, JSON.stringify(siguientes));
+    } catch {
+      // La preferencia sigue activa mientras la página esté abierta.
+    }
+  }
   const yaInvitados = new Set(propuestas.filter((p) =>
     !["rejected", "withdrawn"].includes(p.status)).map((p) => p.creator_id));
   const porEnviar = matches.filter((m) => !yaInvitados.has(m.profile.id));
@@ -190,8 +219,16 @@ export default function CampaignsDraftPage() {
 
             <div className="space-y-3 border-t border-gray-700 pt-4">
               <h3 className="font-semibold">Propuestas enviadas</h3>
-              {propuestas.length === 0 && <p className="text-sm text-gray-400">Aún no hay propuestas.</p>}
-              {propuestas.map((p) => {
+              {totalOcultas > 0 && (
+                <button type="button" className={boton} onClick={() => setVerOcultas(!verOcultas)}>
+                  {verOcultas ? "Ocultar rechazadas" : "Mostrar rechazadas ocultas"} ({totalOcultas})
+                </button>
+              )}
+
+              {propuestas.length === 0 && (
+                <p className="text-sm text-gray-400">Aún no hay propuestas.</p>
+              )}
+              {propuestasVisibles.map((p) => {
                 const nombre = p.creator?.full_name
                   ?? matches.find((m) => m.profile.id === p.creator_id)?.profile.name
                   ?? "Creador";
@@ -212,6 +249,15 @@ export default function CampaignsDraftPage() {
                         )}
                     </div>
                     <div className="flex flex-wrap gap-2">
+                      {p.status === "rejected" && (
+                        <button
+                          type="button"
+                          className={boton}
+                          onClick={() => alternarPropuestaOculta(p.id)}
+                        >
+                          {estaOculta(p) ? "Volver a mostrar" : "Ocultar"}
+                        </button>
+                      )}
                       {p.status === "adjustment_requested" && (
                         <button type="button" disabled={ocupado} className={boton} onClick={() =>
                           setEditando({ id: p.id, profile: { id: p.creator_id, name: nombre } })}>Editar oferta</button>
