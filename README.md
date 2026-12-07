@@ -98,22 +98,22 @@ Pages in `app/` act as entry points and render views from `src/views`. The dashb
 
 ## Main routes
 
-| Route | Description |
-| --- | --- |
-| `/` | Landing page and IndaSocial pitch |
-| `/blog` | Public blog |
-| `/login` | Google sign-in |
-| `/onboarding` | Role selection and terms acceptance |
-| `/dashboard` | Personalized main panel |
-| `/sales` | Campaigns and commercial activity |
-| `/connect` | Profile discovery and connection |
-| `/chat` | Conversations between matches |
-| `/community` | Community social space |
-| `/events` | Events and registrations |
-| `/internal-blog` | Content for authenticated users |
-| `/learnearn` | Educational content and rewards |
-| `/notifications` | Notifications |
-| `/settings` | Profile, preferences, and wallet |
+| Route            | Description                         |
+| ---------------- | ----------------------------------- |
+| `/`              | Landing page and IndaSocial pitch   |
+| `/blog`          | Public blog                         |
+| `/login`         | Google sign-in                      |
+| `/onboarding`    | Role selection and terms acceptance |
+| `/dashboard`     | Personalized main panel             |
+| `/sales`         | Campaigns and commercial activity   |
+| `/connect`       | Profile discovery and connection    |
+| `/chat`          | Conversations between matches       |
+| `/community`     | Community social space              |
+| `/events`        | Events and registrations            |
+| `/internal-blog` | Content for authenticated users     |
+| `/learnearn`     | Educational content and rewards     |
+| `/notifications` | Notifications                       |
+| `/settings`      | Profile, preferences, and wallet    |
 
 ## Requirements
 

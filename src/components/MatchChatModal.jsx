@@ -250,7 +250,7 @@ function MatchChat({ onClose, match, userType, onSendProposal }) {
     try {
       let attachmentData;
       if (attachment) {
-        const validationError = await validateChatAttachment(attachment);
+        const { error: validationError, extension, mime } = await validateChatAttachment(attachment);
         if (validationError) {
           setSendError(validationError);
           return;
@@ -258,10 +258,9 @@ function MatchChat({ onClose, match, userType, onSendProposal }) {
 
         const attachmentId = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
           byte.toString(16).padStart(2, '0')).join('');
-        const extension = attachment.name.split('.').pop().toLowerCase();
         const path = `${session.conversationId}/${currentUserId}/${attachmentId}.${extension}`;
         const { error: uploadError } = await bucket.upload(path, attachment, {
-          contentType: attachment.type,
+          contentType: mime,
           cacheControl: '60',
         });
         if (uploadError) {
@@ -463,7 +462,7 @@ function MatchChat({ onClose, match, userType, onSendProposal }) {
             <button
               type="button"
               aria-label="Adjuntar archivo"
-              title="Adjuntar PDF, JPG, PNG o WebP (máximo 5 MB)"
+              title="Adjuntar imagen, audio, video o documento (máximo 5 MB)"
               onClick={() => attachmentInputRef.current?.click()}
               disabled={!session || loadError || sending}
               className="absolute left-2 flex size-10 items-center justify-center rounded-full text-cyan-400 hover:bg-cyan-500/10 disabled:opacity-50"
