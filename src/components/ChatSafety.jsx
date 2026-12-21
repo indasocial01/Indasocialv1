@@ -51,7 +51,7 @@ export default function ChatSafety({ session, match, hidden, onHide }) {
           <label className="block">¿Qué ocurrió? (opcional)
             <textarea name="details" rows={3} maxLength={1500} className="mt-1 block w-full rounded-lg bg-gray-800 p-3" />
           </label>
-          <p className="text-gray-300">El reporte se descarga en tu dispositivo. Incluye el nombre del contacto y los identificadores del chat. No se envía a soporte ni incluye mensajes automáticamente.</p>
+          <p className="text-gray-300">El reporte se descarga en tu dispositivo. Incluye el nombre del contacto y los identificadores del chat.</p>
           <div className="flex flex-wrap justify-end gap-3">
             <button type="button" onClick={() => dialog.current.close()}>Cerrar</button>
             <button className="rounded-lg bg-cyan-300 px-3 py-2 font-semibold text-gray-950">Descargar reporte</button>
