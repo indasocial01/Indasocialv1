@@ -7,9 +7,8 @@ import {
   BookOpen, Bell, Settings, LogOut, Target, GraduationCap, FileText 
 } from 'lucide-react';
 
-const Sidebar = ({ currentPage, userType, onLogout }) => {
-  const pathname = usePathname();
-  const menuItems = [
+export function getMenuItems(userType) {
+  return [
     { id: 'dashboard', href: '/dashboard', label: 'Dashboard', icon: Home },
     { 
       id: 'sales', 
@@ -46,6 +45,11 @@ const Sidebar = ({ currentPage, userType, onLogout }) => {
     { id: 'notifications', href: '/notifications', label: 'Notifications', icon: Bell },
     { id: 'settings', href: '/settings', label: 'Settings', icon: Settings }
   ];
+}
+
+const Sidebar = ({ currentPage, userType, onLogout }) => {
+  const pathname = usePathname();
+  const menuItems = getMenuItems(userType);
 
   return (
     <div className="w-64 bg-gradient-to-b from-gray-900 to-black border-r border-cyan-500/20 p-6 flex flex-col h-screen sticky top-0">

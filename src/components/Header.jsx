@@ -1,12 +1,13 @@
 "use client";
 import React, { useState, useEffect } from 'react';
-import { Search, MessageCircle, ChevronDown } from 'lucide-react';
+import PanelSearch from './PanelSearch';
+import { MessageCircle, ChevronDown } from 'lucide-react';
 import { createClient } from '@/utils/supabase/client';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useChatNotifications } from './MatchChatModal';
 
-const Header = ({ title, subtitle }) => {
+const Header = ({ title, subtitle, searchItems }) => {
   const supabase = createClient();
   const router = useRouter();
   const unreadCount = useChatNotifications()?.unreadCount ?? 0;
@@ -89,9 +90,7 @@ const Header = ({ title, subtitle }) => {
         </div>
 
         <div className="flex shrink-0 items-center gap-2 md:gap-4">
-          <button className="p-2 hover:bg-cyan-500/10 rounded-lg transition-colors">
-            <Search size={24} className="text-cyan-400" />
-          </button>
+          <PanelSearch items={searchItems} onOpen={() => setShowUserMenu(false)} />
           <Link
             href="/chat"
             aria-label={chatLabel}

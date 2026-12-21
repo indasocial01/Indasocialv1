@@ -4,6 +4,8 @@ import { X, Send, FileText, MessageCircle, Paperclip, Download } from 'lucide-re
 import { createClient } from '@/utils/supabase/client';
 import { chatAttachmentAccept, chatAttachmentBucket, hasRestrictedChatContent, validateChatAttachment } from './chatModeration';
 
+import ChatSafety from './ChatSafety';
+
 const attachmentOnlyBody = 'Archivo adjunto';
 
 const ChatNotificationsContext = createContext(null);
@@ -113,6 +115,7 @@ function mergeMessages(previous, incoming) {
 function MatchChat({ onClose, match, userType, onSendProposal }) {
   const [supabase] = useState(createClient);
   const openConversation = useChatNotifications()?.openConversation;
+  const [hiddenIncoming, setHiddenIncoming] = useState(false);
   const [messages, setMessages] = useState([]);
   const [newMessage, setNewMessage] = useState('');
   const [attachment, setAttachment] = useState(null);
@@ -361,6 +364,8 @@ function MatchChat({ onClose, match, userType, onSendProposal }) {
           </div>
         </div>
 
+        <ChatSafety session={session} match={match} hidden={hiddenIncoming} onHide={setHiddenIncoming} />
+
         {/* Área de Mensajes */}
         <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-[#0a0a0a]">
           {downloadError && <p role="alert" className="text-sm text-red-300">{downloadError}</p>}
@@ -386,6 +391,7 @@ function MatchChat({ onClose, match, userType, onSendProposal }) {
           ) : (
             messages.map((msg) => {
               const isMine = msg.sender_id === currentUserId;
+              if (!isMine && hiddenIncoming) return null;
               return (
                 <div key={msg.id} className={`flex ${isMine ? 'justify-end' : 'justify-start'}`}>
                   <div

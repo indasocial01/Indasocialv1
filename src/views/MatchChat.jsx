@@ -71,7 +71,11 @@ export default function MatchChat({ userId, userType }) {
 
   return (
     <div className="min-w-0 flex-1 text-white">
-      <Header title="Chat" />
+      <Header title="Chat" searchItems={conversations.map(({ match }) => ({
+        label: match.profile.name,
+        category: 'Conversación',
+        select: () => setSelectedMatch(match),
+      }))} />
       <main className="p-4 md:p-8">
         {!result && <p role="status" className="text-gray-400">Cargando conversaciones…</p>}
         {result?.error && (

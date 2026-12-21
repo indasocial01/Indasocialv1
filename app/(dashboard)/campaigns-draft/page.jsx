@@ -147,9 +147,21 @@ export default function CampaignsDraftPage() {
     }
   }
 
+  function seleccionarCampana(id) {
+    setSeleccionada(id);
+    setDestinatarios([]);
+    setMensaje("");
+  }
+
   return (
     <div className="min-w-0 flex-1 bg-[#0b0b16] text-white">
-      <Header title="Gestión de campañas" />
+      <Header title="Gestión de campañas" searchItems={campanas?.map((c) => ({
+        label: c.title,
+        category: estados[c.status] ?? c.status,
+        keywords: c.description,
+        disabled: ocupado,
+        select: () => seleccionarCampana(c.id),
+      }))} />
       <main className="space-y-6 p-5 md:p-8">
         {error && <p role="alert" className="text-red-300">{error}</p>}
         {mensaje && <p role="status" className="text-emerald-300">{mensaje}</p>}
@@ -168,11 +180,7 @@ export default function CampaignsDraftPage() {
               {campanas.map((c) => {
                 const ajustes = c.proposals.filter((p) => p.status === "adjustment_requested").length;
                 return (
-                  <button key={c.id} type="button" disabled={ocupado} onClick={() => {
-                    setSeleccionada(c.id);
-                    setDestinatarios([]);
-                    setMensaje("");
-                  }} className={`w-full rounded-xl border p-4 text-left ${c.id === campana.id
+                  <button key={c.id} type="button" disabled={ocupado} onClick={() => seleccionarCampana(c.id)} className={`w-full rounded-xl border p-4 text-left ${c.id === campana.id
                     ? "border-purple-500 bg-purple-950/40" : "border-gray-700 bg-[#151526]"}`}>
                     <span className="block font-semibold">{c.title}</span>
                     <span className="text-sm text-gray-300">
