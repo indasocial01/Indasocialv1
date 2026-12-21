@@ -1,5 +1,6 @@
 "use client";
 
+import Header from '@/src/components/Header';
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/src/context/AuthContext";
 import { createClient } from "@/utils/supabase/client";
@@ -147,145 +148,147 @@ export default function CampaignsDraftPage() {
   }
 
   return (
-    <main className="min-w-0 flex-1 space-y-6 bg-[#0b0b16] p-5 text-white md:p-8">
-      <h1 className="text-3xl font-bold">Gestión de campañas</h1>
-      {error && <p role="alert" className="text-red-300">{error}</p>}
-      {mensaje && <p role="status" className="text-emerald-300">{mensaje}</p>}
-      {!campanas && !error && <p>Cargando campañas…</p>}
-      {campanas?.length === 0 && <p>No tienes campañas registradas.</p>}
+    <div className="min-w-0 flex-1 bg-[#0b0b16] text-white">
+      <Header title="Gestión de campañas" />
+      <main className="space-y-6 p-5 md:p-8">
+        {error && <p role="alert" className="text-red-300">{error}</p>}
+        {mensaje && <p role="status" className="text-emerald-300">{mensaje}</p>}
+        {!campanas && !error && <p>Cargando campañas…</p>}
+        {campanas?.length === 0 && <p>No tienes campañas registradas.</p>}
 
-      {campana && <>
-        <CampaignTimeline
-          status={campana.status}
-          deliverables={campana.deliverables}
-          collaborationStatus={propuestas.some((p) => p.status === "accepted") ? "accepted" : null}
-        />
-        <div className="grid gap-6 lg:grid-cols-3">
-          <section className="space-y-3">
-            <h2 className="text-xl font-semibold">Mis campañas</h2>
-            {campanas.map((c) => {
-              const ajustes = c.proposals.filter((p) => p.status === "adjustment_requested").length;
-              return (
-                <button key={c.id} type="button" disabled={ocupado} onClick={() => {
-                  setSeleccionada(c.id);
-                  setDestinatarios([]);
-                  setMensaje("");
-                }} className={`w-full rounded-xl border p-4 text-left ${c.id === campana.id
-                  ? "border-purple-500 bg-purple-950/40" : "border-gray-700 bg-[#151526]"}`}>
-                  <span className="block font-semibold">{c.title}</span>
-                  <span className="text-sm text-gray-300">
-                    {estados[c.status] ?? c.status}{ajustes > 0 && ` · Ajustes: ${ajustes}`}
-                  </span>
-                </button>
-              );
-            })}
-          </section>
-
-          <section className="min-w-0 space-y-5 rounded-2xl border border-[#34304f] bg-[#151526] p-5 lg:col-span-2">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <h2 className="text-2xl font-bold">{campana.title}</h2>
-                <p className="text-sm text-purple-200">Presupuesto: {monto(campana.budget, campana.budget_currency)}</p>
-              </div>
-              {puedeEliminar && (
-                <button type="button" disabled={ocupado} className="rounded-lg border border-red-500/40 px-3 py-2 text-sm text-red-300" onClick={() => {
-                  if (window.confirm(`¿Eliminar «${campana.title}» y sus ${propuestas.length} propuestas?`)) void gestionar("delete");
-                }}>Eliminar campaña</button>
-              )}
-            </div>
-            {campana.description && <p className="whitespace-pre-wrap text-sm text-gray-300">{campana.description}</p>}
-
-            {campana.status === "active" && <form className="space-y-3 border-t border-gray-700 pt-4" onSubmit={(e) => {
-              e.preventDefault();
-              void gestionar("send", { p_creator_ids: destinatarios });
-            }}>
-              <h3 className="font-semibold">Enviar a creadores</h3>
-              {porEnviar.length === 0 && <p className="text-sm text-gray-400">Sin matches disponibles para esta campaña.</p>}
-              <div className="flex flex-wrap gap-3">
-                {porEnviar.map(({ profile }) => (
-                  <label key={profile.id} className="flex items-center gap-2 rounded-lg bg-black/20 px-3 py-2 text-sm">
-                    <input type="checkbox" disabled={ocupado} checked={destinatarios.includes(profile.id)} onChange={(e) => {
-                      setDestinatarios(e.target.checked ? [...destinatarios, profile.id] : destinatarios.filter((id) => id !== profile.id));
-                    }} />
-                    {profile.name}
-                  </label>
-                ))}
-              </div>
-              {destinatarios.length > 0 && (
-                <DistribucionPago importe={campana.budget} moneda={campana.budget_currency} />
-              )}
-              <button type="submit" disabled={ocupado || !destinatarios.length} className={boton}>Enviar propuesta</button>
-            </form>}
-
-            <div className="space-y-3 border-t border-gray-700 pt-4">
-              <h3 className="font-semibold">Propuestas enviadas</h3>
-              {totalOcultas > 0 && (
-                <button type="button" className={boton} onClick={() => setVerOcultas(!verOcultas)}>
-                  {verOcultas ? "Ocultar rechazadas" : "Mostrar rechazadas ocultas"} ({totalOcultas})
-                </button>
-              )}
-
-              {propuestas.length === 0 && (
-                <p className="text-sm text-gray-400">Aún no hay propuestas.</p>
-              )}
-              {propuestasVisibles.map((p) => {
-                const nombre = p.creator?.full_name
-                  ?? matches.find((m) => m.profile.id === p.creator_id)?.profile.name
-                  ?? "Creador";
+        {campana && <>
+          <CampaignTimeline
+            status={campana.status}
+            deliverables={campana.deliverables}
+            collaborationStatus={propuestas.some((p) => p.status === "accepted") ? "accepted" : null}
+          />
+          <div className="grid gap-6 lg:grid-cols-3">
+            <section className="space-y-3">
+              <h2 className="text-xl font-semibold">Mis campañas</h2>
+              {campanas.map((c) => {
+                const ajustes = c.proposals.filter((p) => p.status === "adjustment_requested").length;
                 return (
-                  <div key={p.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-gray-700 p-3">
-                    <div>
-                      <p className="font-semibold">{nombre}</p>
-                      <p className="text-sm text-gray-300">
-                        {estados[p.status] ?? p.status} · {monto(p.offer_amount ?? campana.budget, campana.budget_currency)}
-                      </p>
-                      {p.status === "adjustment_requested" && p.requested_amount != null &&
-                        <p className="text-sm text-purple-200">Solicitó {monto(p.requested_amount, campana.budget_currency)}</p>}
-                        {!["rejected", "withdrawn"].includes(p.status) && (
-                          <DistribucionPago
-                            importe={p.offer_amount ?? campana.budget}
-                            moneda={campana.budget_currency}
-                          />
-                        )}
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      {p.status === "rejected" && (
-                        <button
-                          type="button"
-                          className={boton}
-                          onClick={() => alternarPropuestaOculta(p.id)}
-                        >
-                          {estaOculta(p) ? "Volver a mostrar" : "Ocultar"}
-                        </button>
-                      )}
-                      {p.status === "adjustment_requested" && (
-                        <button type="button" disabled={ocupado} className={boton} onClick={() =>
-                          setEditando({ id: p.id, profile: { id: p.creator_id, name: nombre } })}>Editar oferta</button>
-                      )}
-                      {estadosRetirables.includes(p.status) && (
-                        <button type="button" disabled={ocupado} className="px-2 text-sm text-red-300" onClick={() => {
-                          if (window.confirm(`¿Retirar la propuesta para ${nombre}?`)) void gestionar("withdraw", { p_proposal_id: p.id });
-                        }}>Retirar</button>
-                      )}
-                    </div>
-                  </div>
+                  <button key={c.id} type="button" disabled={ocupado} onClick={() => {
+                    setSeleccionada(c.id);
+                    setDestinatarios([]);
+                    setMensaje("");
+                  }} className={`w-full rounded-xl border p-4 text-left ${c.id === campana.id
+                    ? "border-purple-500 bg-purple-950/40" : "border-gray-700 bg-[#151526]"}`}>
+                    <span className="block font-semibold">{c.title}</span>
+                    <span className="text-sm text-gray-300">
+                      {estados[c.status] ?? c.status}{ajustes > 0 && ` · Ajustes: ${ajustes}`}
+                    </span>
+                  </button>
                 );
               })}
-            </div>
-          </section>
-        </div>
-      </>}
+            </section>
 
-      <ProposalModal
-        isOpen={Boolean(editando)}
-        userType="brand"
-        match={editando}
-        adjustmentId={editando?.id}
-        onClose={() => {
-          setEditando(null);
-          consultarCampanas().then(setCampanas).catch((err) => setError(err.message));
-        }}
-      />
-    </main>
+            <section className="min-w-0 space-y-5 rounded-2xl border border-[#34304f] bg-[#151526] p-5 lg:col-span-2">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h2 className="text-2xl font-bold">{campana.title}</h2>
+                  <p className="text-sm text-purple-200">Presupuesto: {monto(campana.budget, campana.budget_currency)}</p>
+                </div>
+                {puedeEliminar && (
+                  <button type="button" disabled={ocupado} className="rounded-lg border border-red-500/40 px-3 py-2 text-sm text-red-300" onClick={() => {
+                    if (window.confirm(`¿Eliminar «${campana.title}» y sus ${propuestas.length} propuestas?`)) void gestionar("delete");
+                  }}>Eliminar campaña</button>
+                )}
+              </div>
+              {campana.description && <p className="whitespace-pre-wrap text-sm text-gray-300">{campana.description}</p>}
+
+              {campana.status === "active" && <form className="space-y-3 border-t border-gray-700 pt-4" onSubmit={(e) => {
+                e.preventDefault();
+                void gestionar("send", { p_creator_ids: destinatarios });
+              }}>
+                <h3 className="font-semibold">Enviar a creadores</h3>
+                {porEnviar.length === 0 && <p className="text-sm text-gray-400">Sin matches disponibles para esta campaña.</p>}
+                <div className="flex flex-wrap gap-3">
+                  {porEnviar.map(({ profile }) => (
+                    <label key={profile.id} className="flex items-center gap-2 rounded-lg bg-black/20 px-3 py-2 text-sm">
+                      <input type="checkbox" disabled={ocupado} checked={destinatarios.includes(profile.id)} onChange={(e) => {
+                        setDestinatarios(e.target.checked ? [...destinatarios, profile.id] : destinatarios.filter((id) => id !== profile.id));
+                      }} />
+                      {profile.name}
+                    </label>
+                  ))}
+                </div>
+                {destinatarios.length > 0 && (
+                  <DistribucionPago importe={campana.budget} moneda={campana.budget_currency} />
+                )}
+                <button type="submit" disabled={ocupado || !destinatarios.length} className={boton}>Enviar propuesta</button>
+              </form>}
+
+              <div className="space-y-3 border-t border-gray-700 pt-4">
+                <h3 className="font-semibold">Propuestas enviadas</h3>
+                {totalOcultas > 0 && (
+                  <button type="button" className={boton} onClick={() => setVerOcultas(!verOcultas)}>
+                    {verOcultas ? "Ocultar rechazadas" : "Mostrar rechazadas ocultas"} ({totalOcultas})
+                  </button>
+                )}
+
+                {propuestas.length === 0 && (
+                  <p className="text-sm text-gray-400">Aún no hay propuestas.</p>
+                )}
+                {propuestasVisibles.map((p) => {
+                  const nombre = p.creator?.full_name
+                    ?? matches.find((m) => m.profile.id === p.creator_id)?.profile.name
+                    ?? "Creador";
+                  return (
+                    <div key={p.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-gray-700 p-3">
+                      <div>
+                        <p className="font-semibold">{nombre}</p>
+                        <p className="text-sm text-gray-300">
+                          {estados[p.status] ?? p.status} · {monto(p.offer_amount ?? campana.budget, campana.budget_currency)}
+                        </p>
+                        {p.status === "adjustment_requested" && p.requested_amount != null &&
+                          <p className="text-sm text-purple-200">Solicitó {monto(p.requested_amount, campana.budget_currency)}</p>}
+                          {!["rejected", "withdrawn"].includes(p.status) && (
+                            <DistribucionPago
+                              importe={p.offer_amount ?? campana.budget}
+                              moneda={campana.budget_currency}
+                            />
+                          )}
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        {p.status === "rejected" && (
+                          <button
+                            type="button"
+                            className={boton}
+                            onClick={() => alternarPropuestaOculta(p.id)}
+                          >
+                            {estaOculta(p) ? "Volver a mostrar" : "Ocultar"}
+                          </button>
+                        )}
+                        {p.status === "adjustment_requested" && (
+                          <button type="button" disabled={ocupado} className={boton} onClick={() =>
+                            setEditando({ id: p.id, profile: { id: p.creator_id, name: nombre } })}>Editar oferta</button>
+                        )}
+                        {estadosRetirables.includes(p.status) && (
+                          <button type="button" disabled={ocupado} className="px-2 text-sm text-red-300" onClick={() => {
+                            if (window.confirm(`¿Retirar la propuesta para ${nombre}?`)) void gestionar("withdraw", { p_proposal_id: p.id });
+                          }}>Retirar</button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          </div>
+        </>}
+
+        <ProposalModal
+          isOpen={Boolean(editando)}
+          userType="brand"
+          match={editando}
+          adjustmentId={editando?.id}
+          onClose={() => {
+            setEditando(null);
+            consultarCampanas().then(setCampanas).catch((err) => setError(err.message));
+          }}
+        />
+      </main>
+    </div>
   );
 }

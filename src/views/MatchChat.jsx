@@ -1,5 +1,6 @@
 'use client';
 
+import Header from '@/src/components/Header';
 import { useEffect, useState } from 'react';
 import { MessageCircle } from 'lucide-react';
 import { createClient } from '@/utils/supabase/client';
@@ -69,54 +70,56 @@ export default function MatchChat({ userId, userType }) {
     );
 
   return (
-    <main className="min-w-0 flex-1 p-4 text-white md:p-8">
-      <h1 className="mb-6 text-2xl font-bold">Chat</h1>
-      {!result && <p role="status" className="text-gray-400">Cargando conversaciones…</p>}
-      {result?.error && (
-        <div role="alert" className="space-y-2">
-          <p className="text-red-300">No se pudieron cargar las conversaciones.</p>
-          <button className="text-cyan-400" onClick={() => {
-            setResult(null);
-            setAttempt((previous) => previous + 1);
-          }}>Reintentar</button>
-        </div>
-      )}
-      {result?.matches?.length === 0 && (
-        <p className="text-gray-400">Tus matches aceptados aparecerán aquí.</p>
-      )}
-      <ul className="max-w-2xl space-y-3">
-        {conversations.map(({ match, unread, needsAdjustment }) => (
-          <li key={match.id}>
-            <button
-              type="button"
-              onClick={() => setSelectedMatch(match)}
-              className={`flex w-full items-center gap-3 rounded-xl border bg-gray-900 p-4 text-left hover:border-cyan-500 ${unread || needsAdjustment ? 'border-cyan-500/60' : 'border-gray-800'}`}
-            >
-              <span className={`flex size-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br font-bold ${match.profile.color}`}>
-                {match.profile.logo}
-              </span>
-              <span className="min-w-0 flex-1 truncate font-semibold">{match.profile.name}</span>
-              {needsAdjustment && <span className="shrink-0 text-xs text-cyan-300">Ajuste solicitado</span>}
-              <MessageCircle size={20} className="shrink-0 text-cyan-400" aria-hidden="true" />
-              <UnreadChatBadge count={unread} />
-            </button>
-          </li>
-        ))}
-      </ul>
-      <MatchChatModal
-        isOpen={Boolean(selectedMatch)}
-        match={selectedMatch}
-        userType={userType}
-        onClose={() => setSelectedMatch(null)}
-        onSendProposal={(match, adjustmentId) => setProposal({ match, adjustmentId })}
-      />
-      <ProposalModal
-        isOpen={Boolean(proposal)}
-        match={proposal?.match}
-        adjustmentId={proposal?.adjustmentId}
-        userType={userType}
-        onClose={() => setProposal(null)}
-      />
-    </main>
+    <div className="min-w-0 flex-1 text-white">
+      <Header title="Chat" />
+      <main className="p-4 md:p-8">
+        {!result && <p role="status" className="text-gray-400">Cargando conversaciones…</p>}
+        {result?.error && (
+          <div role="alert" className="space-y-2">
+            <p className="text-red-300">No se pudieron cargar las conversaciones.</p>
+            <button className="text-cyan-400" onClick={() => {
+              setResult(null);
+              setAttempt((previous) => previous + 1);
+            }}>Reintentar</button>
+          </div>
+        )}
+        {result?.matches?.length === 0 && (
+          <p className="text-gray-400">Tus matches aceptados aparecerán aquí.</p>
+        )}
+        <ul className="max-w-2xl space-y-3">
+          {conversations.map(({ match, unread, needsAdjustment }) => (
+            <li key={match.id}>
+              <button
+                type="button"
+                onClick={() => setSelectedMatch(match)}
+                className={`flex w-full items-center gap-3 rounded-xl border bg-gray-900 p-4 text-left hover:border-cyan-500 ${unread || needsAdjustment ? 'border-cyan-500/60' : 'border-gray-800'}`}
+              >
+                <span className={`flex size-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br font-bold ${match.profile.color}`}>
+                  {match.profile.logo}
+                </span>
+                <span className="min-w-0 flex-1 truncate font-semibold">{match.profile.name}</span>
+                {needsAdjustment && <span className="shrink-0 text-xs text-cyan-300">Ajuste solicitado</span>}
+                <MessageCircle size={20} className="shrink-0 text-cyan-400" aria-hidden="true" />
+                <UnreadChatBadge count={unread} />
+              </button>
+            </li>
+          ))}
+        </ul>
+        <MatchChatModal
+          isOpen={Boolean(selectedMatch)}
+          match={selectedMatch}
+          userType={userType}
+          onClose={() => setSelectedMatch(null)}
+          onSendProposal={(match, adjustmentId) => setProposal({ match, adjustmentId })}
+        />
+        <ProposalModal
+          isOpen={Boolean(proposal)}
+          match={proposal?.match}
+          adjustmentId={proposal?.adjustmentId}
+          userType={userType}
+          onClose={() => setProposal(null)}
+        />
+      </main>
+    </div>
   );
 }
