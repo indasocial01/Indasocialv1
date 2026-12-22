@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useAuth } from "@/src/context/AuthContext";
 import { createClient } from "@/utils/supabase/client";
 import CampaignTimeline from "@/src/components/CampaignTimeline";
+import ProposalDelivery from "@/src/components/ProposalDelivery";
+
 
 const formatoMonto = (valor, moneda) =>
   moneda === "MXN"
@@ -34,8 +36,14 @@ const etiquetaEstado = (estado) => {
       return "Ajuste solicitado";
     case "accepted":
       return "Colaboración aceptada";
+    case "in_progress":
+      return "En proceso";
     case "completed":
-      return "Colaboración finalizada";
+      return "Entregada";
+    case "approved":
+      return "Aprobada";
+    case "paid":
+      return "Pagada";
     default:
       return "Sin estado";
   }
@@ -66,8 +74,8 @@ export default function CreatorDraftPage() {
 
     let activa = true;
 
-    async function cargarCampanas() {
-      setCargando(true);
+    async function cargarCampanas(inicial = true) {
+      if (inicial) setCargando(true);
       setError("");
 
       const { data, error: consultaError } = await supabase
@@ -78,6 +86,8 @@ export default function CreatorDraftPage() {
           offer_amount,
           offer_version,
           requested_amount,
+          deliverable_path,
+          deliverable_url,
           campaign:campaigns!campaign_id (
             id,
             title,
@@ -95,7 +105,10 @@ export default function CreatorDraftPage() {
           "pending",
           "adjustment_requested",
           "accepted",
+          "in_progress",
           "completed",
+          "approved",
+          "paid",
         ])
         .order("created_at", {
           ascending: false,
@@ -115,19 +128,24 @@ export default function CreatorDraftPage() {
             offerAmount: propuesta.offer_amount ?? propuesta.campaign.budget,
             offerVersion: propuesta.offer_version,
             requestedAmount: propuesta.requested_amount,
+            deliverable_path: propuesta.deliverable_path,
+            deliverable_url: propuesta.deliverable_url,
           }));
 
         setCampanas(lista);
-        setSeleccionada(lista[0]?.proposalId || null);
+        setSeleccionada((id) => lista.some((c) => c.proposalId === id) ? id : lista[0]?.proposalId ?? null);
       }
 
       setCargando(false);
     }
 
-    cargarCampanas();
+    void cargarCampanas();
+    const refrescar = () => void cargarCampanas(false);
+    window.addEventListener("focus", refrescar);
 
     return () => {
       activa = false;
+      window.removeEventListener("focus", refrescar);
     };
   }, [
     currentUser?.id,
@@ -225,7 +243,7 @@ export default function CreatorDraftPage() {
   ).length;
 
   const aceptadas = campanas.filter(
-    (c) => c.proposalStatus === "accepted"
+    (c) => ["accepted", "in_progress", "completed", "approved", "paid"].includes(c.proposalStatus)
   ).length;
 
   return (
@@ -328,9 +346,7 @@ export default function CreatorDraftPage() {
             <CampaignTimeline
               status={campana.status}
               deliverables={campana.deliverables}
-              collaborationStatus={
-                campana.proposalStatus === "completed" ? "delivered" : campana.proposalStatus
-              }
+              collaborationStatus={campana.proposalStatus}
               variant="creator"
             />
           </div>
@@ -520,14 +536,18 @@ export default function CreatorDraftPage() {
               <p className="mt-4 text-sm text-sky-300">Monto solicitado: {formatoMonto(campana.requestedAmount, campana.budget_currency)}</p>
             )}
 
-            {/* ?? */}
-
-            {/* FINALIZADA */}
-            {campana?.proposalStatus === "completed" && (
-              <div className="mt-6 rounded-xl border border-slate-600 bg-slate-800/40 p-5">
-                <p className="font-semibold text-gray-200">
-                  Entregable enviado
-                </p>
+            {campana && (
+              <div className="mt-6">
+                <ProposalDelivery
+                  key={campana.proposalId}
+                  supabase={supabase}
+                  role="creator"
+                  proposal={{ ...campana, id: campana.proposalId, status: campana.proposalStatus }}
+                  onChange={({ status, deliverable_path }) => {
+                    setCampanas((anterior) => anterior.map((c) => c.proposalId === campana.proposalId
+                      ? { ...c, proposalStatus: status, deliverable_path } : c));
+                  }}
+                />
               </div>
             )}
 

@@ -5,13 +5,14 @@ import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/src/context/AuthContext";
 import { createClient } from "@/utils/supabase/client";
 import CampaignTimeline from "@/src/components/CampaignTimeline";
+import ProposalDelivery from "@/src/components/ProposalDelivery";
 import ProposalModal from "@/src/components/ProposalModal";
 import { loadAcceptedMatches } from "@/src/components/loadAcceptedMatches";
 
 const estados = {
   draft: "Borrador", active: "Publicada", cancelled: "Cancelada",
   pending: "Pendiente", adjustment_requested: "Ajuste solicitado",
-  accepted: "Aceptada", completed: "Entregada", paid: "Pagada",
+  accepted: "Aceptada", in_progress: "En proceso", completed: "Entregada", approved: "Aprobada", paid: "Pagada",
   rejected: "Rechazada", withdrawn: "Retirada",
 };
 const estadosRetirables = ["pending", "adjustment_requested"];
@@ -61,6 +62,7 @@ export default function CampaignsDraftPage() {
   const [campanas, setCampanas] = useState(null);
   const [matches, setMatches] = useState([]);
   const [seleccionada, setSeleccionada] = useState(null);
+  const [seguimientoId, setSeguimientoId] = useState(null);
   const [destinatarios, setDestinatarios] = useState([]);
   const [editando, setEditando] = useState(null);
   const [ocupado, setOcupado] = useState(false);
@@ -73,7 +75,7 @@ export default function CampaignsDraftPage() {
   const consultarCampanas = useCallback(async () => {
     const { data, error } = await supabase.from("campaigns").select(`
       id, title, description, budget, budget_currency, status, deliverables,
-      proposals(id, creator_id, status, offer_amount, requested_amount,
+      proposals(id, creator_id, status, offer_amount, requested_amount, deliverable_path, deliverable_url,
         creator:profiles!proposals_creator_id_fkey(full_name))
     `).eq("brand_id", brandId).order("created_at", { ascending: false });
 
@@ -96,12 +98,21 @@ export default function CampaignsDraftPage() {
     }).catch((err) => setError(err.message));
 
     loadAcceptedMatches(supabase, brandId).then(setMatches).catch((err) => setError(err.message));
+    const refrescar = () => consultarCampanas().then(setCampanas).catch((err) => setError(err.message));
+    window.addEventListener("focus", refrescar);
+    return () => window.removeEventListener("focus", refrescar);
   }, [brandId, supabase, consultarCampanas]);
 
   if (!brandId) return <main className="p-8 text-white">Esta vista corresponde a las marcas.</main>;
 
   const campana = campanas?.find((c) => c.id === seleccionada) ?? campanas?.[0];
   const propuestas = campana?.proposals ?? [];
+  const enSeguimiento = propuestas.filter((p) =>
+    ["accepted", "in_progress", "completed", "approved", "paid", "pending", "adjustment_requested"].includes(p.status)
+  );
+  const seguimiento = enSeguimiento.find((p) => p.id === seguimientoId)
+    ?? enSeguimiento.find((p) => ["accepted", "in_progress", "completed", "approved", "paid"].includes(p.status))
+    ?? enSeguimiento[0];
   const estaOculta = (p) => p.status === "rejected" && ocultas.includes(p.id);
   const totalOcultas = propuestas.filter(estaOculta).length;
   const propuestasVisibles = verOcultas ? propuestas : propuestas.filter((p) => !estaOculta(p));
@@ -149,6 +160,7 @@ export default function CampaignsDraftPage() {
 
   function seleccionarCampana(id) {
     setSeleccionada(id);
+    setSeguimientoId(null);
     setDestinatarios([]);
     setMensaje("");
   }
@@ -169,10 +181,24 @@ export default function CampaignsDraftPage() {
         {campanas?.length === 0 && <p>No tienes campañas registradas.</p>}
 
         {campana && <>
+          {seguimiento && (
+            <label className="block text-sm font-medium">
+              Seguimiento de la propuesta
+              <select className="ml-3 max-w-full rounded-lg border border-purple-500/40 bg-[#151526] p-2"
+                value={seguimiento.id} onChange={(event) => setSeguimientoId(event.target.value)}>
+                {enSeguimiento.map((p, index) => (
+                  <option key={p.id} value={p.id}>
+                    {p.creator?.full_name ?? matches.find((m) => m.profile.id === p.creator_id)?.profile.name ?? "Creador"}
+                    {" · "}{estados[p.status] ?? p.status}{" · "}{index + 1}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <CampaignTimeline
             status={campana.status}
             deliverables={campana.deliverables}
-            collaborationStatus={propuestas.some((p) => p.status === "accepted") ? "accepted" : null}
+            collaborationStatus={seguimiento?.status ?? null}
           />
           <div className="grid gap-6 lg:grid-cols-3">
             <section className="space-y-3">
@@ -272,6 +298,18 @@ export default function CampaignsDraftPage() {
                           <button type="button" disabled={ocupado} className={boton} onClick={() =>
                             setEditando({ id: p.id, profile: { id: p.creator_id, name: nombre } })}>Editar oferta</button>
                         )}
+                        <ProposalDelivery
+                          supabase={supabase}
+                          role="brand"
+                          proposal={p}
+                          onChange={(cambios) => {
+                            setSeguimientoId(p.id);
+                            setCampanas((anterior) => anterior.map((c) => c.id === campana.id
+                              ? { ...c, proposals: c.proposals.map((propuesta) =>
+                                  propuesta.id === p.id ? { ...propuesta, ...cambios } : propuesta) }
+                              : c));
+                          }}
+                        />
                         {estadosRetirables.includes(p.status) && (
                           <button type="button" disabled={ocupado} className="px-2 text-sm text-red-300" onClick={() => {
                             if (window.confirm(`¿Retirar la propuesta para ${nombre}?`)) void gestionar("withdraw", { p_proposal_id: p.id });

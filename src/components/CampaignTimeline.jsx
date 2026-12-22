@@ -47,9 +47,8 @@ export default function CampaignTimeline({
 }) {
   const tema = temas[variant] || temas.brand;
 
-  const etapaActual = etapas.findIndex(
-    (etapa) => etapa.id === collaborationStatus
-  );
+  const estado = { completed: "delivered", paid: "approved" }[collaborationStatus] ?? collaborationStatus;
+  const etapaActual = etapas.findIndex((etapa) => etapa.id === estado);
 
   const siguienteEtapa =
     etapaActual >= 0 && etapaActual < etapas.length - 1
@@ -69,8 +68,15 @@ export default function CampaignTimeline({
       ? "Revisa la invitación para aceptar, rechazar o solicitar un ajuste."
       : "Invitación enviada. Falta que el creador responda.";
   } else if (collaborationStatus === "accepted") {
-    mensaje =
-      "Colaboración aceptada. Pendiente de documentación y siguientes pasos";
+    mensaje = variant === "creator"
+      ? "Pulsa Iniciar colaboración cuando comiences el trabajo."
+      : "La colaboración está aceptada. El creador puede iniciar el trabajo.";
+  } else if (estado === "in_progress") {
+    mensaje = variant === "creator" ? "Sube el video cuando esté listo." : "El creador está preparando el video.";
+  } else if (estado === "delivered") {
+    mensaje = variant === "creator" ? "Video entregado. La marca lo revisará." : "Revisa el video y aprueba la entrega.";
+  } else if (estado === "approved") {
+    mensaje = "La marca aprobó el entregable.";
   } else if (collaborationStatus === "funded") {
     mensaje =
       "Fondos confirmados. La colaboración puede comenzar.";

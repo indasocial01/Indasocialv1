@@ -1,5 +1,6 @@
 "use client";
 import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
 import { Plus, Briefcase, DollarSign, Clock, CheckCircle, Upload, Link as LinkIcon, X, Cpu, ShieldCheck } from 'lucide-react';
 import { createClient } from '@/utils/supabase/client';
 
@@ -19,11 +20,6 @@ const ActiveCampaigns = ({ userType }) => {
   const [formData, setFormData] = useState(emptyForm);
   const [editingCampaignId, setEditingCampaignId] = useState(null);
 
-  const [showDeliverable, setShowDeliverable] = useState(false);
-  const [selectedProposalId, setSelectedProposalId] = useState(null);
-  const [deliverableFile, setDeliverableFile] = useState(null);
-  const [isUploading, setIsUploading] = useState(false);
-
   async function fetchData() {
     setLoading(true);
     try {
@@ -39,7 +35,7 @@ const ActiveCampaigns = ({ userType }) => {
           .select(`
             *,
             proposals (
-              id, status, offer_amount, deliverable_url, creator_id,
+              id, status, offer_amount, deliverable_url, deliverable_path, creator_id,
               creator:profiles!proposals_creator_id_fkey (full_name, phantom_address)
             )
           `)
@@ -68,7 +64,7 @@ const ActiveCampaigns = ({ userType }) => {
             brand:profiles!proposals_brand_id_fkey (full_name, avatar_url)
           `)
           .eq('creator_id', user.id)
-          .in('status', ['pending', 'adjustment_requested', 'accepted', 'completed', 'paid'])
+          .in('status', ['pending', 'adjustment_requested', 'accepted', 'in_progress', 'completed', 'approved', 'paid'])
           .order('created_at', { ascending: false });
 
         if (error) {
@@ -176,7 +172,7 @@ const ActiveCampaigns = ({ userType }) => {
     }
   };
 
-  // 1️⃣ EL CREADOR ACEPTA (Solo registra su wallet, no paga nada)
+  // EL CREADOR ACEPTA (Solo registra su wallet, no paga nada)
   const handleUpdateStatus = async (proposal, newStatus) => {
     try {
       if (newStatus === 'accepted') {
@@ -219,41 +215,8 @@ const ActiveCampaigns = ({ userType }) => {
     }
   };
 
-  // 2️⃣ EL CREADOR SUBE EL ENTREGABLE
-  const handleUploadDeliverable = async (e) => {
-    e.preventDefault();
-    if (!deliverableFile || !selectedProposalId) return;
-    setIsUploading(true);
 
-    try {
-      const safeFileName = deliverableFile.name.replace(/[^a-zA-Z0-9.-]/g, '-');
-      const fileName = `deliverable-${currentUserId}-${Date.now()}-${safeFileName}`;
-      
-      const { error: uploadError } = await supabase.storage.from('contents').upload(fileName, deliverableFile);
-      if (uploadError) throw uploadError;
-
-      const fileUrl = supabase.storage.from('contents').getPublicUrl(fileName).data.publicUrl;
-      
-      const { error: proposalError } = await supabase
-        .from('proposals')
-        .update({ status: 'completed', deliverable_url: fileUrl })
-        .eq('id', selectedProposalId);
-
-      if (proposalError) throw proposalError;
-
-      await fetchData();
-      setShowDeliverable(false);
-      setDeliverableFile(null);
-      alert('🚀 ¡Entregable enviado a la Marca para su revisión!');
-    } catch (error) {
-      console.error("Error al subir:", error);
-      alert("Error al subir entregable: " + error.message);
-    } finally {
-      setIsUploading(false);
-    }
-  };
-
-  // 3️⃣ LA MARCA APRUEBA Y PAGA CON INDATOKENS (PHANTOM)
+    //  LA MARCA APRUEBA Y PAGA CON INDATOKENS (PHANTOM)
   const handleReleasePayment = async (proposalId, creatorPhantomAddress, budgetTokens) => {
     if (typeof window === 'undefined' || !window.phantom?.solana?.isPhantom) {
       alert('❌ Error: Phantom Wallet no está instalada.'); return;
@@ -368,7 +331,9 @@ const ActiveCampaigns = ({ userType }) => {
                   {proposalStatus === 'paid' ? <CheckCircle size={12} /> : <Clock size={12} />}
                   {proposalStatus === 'pending' ? 'Nueva Solicitud' :
                    proposalStatus === 'adjustment_requested' ? 'Ajuste solicitado' :
-                   proposalStatus === 'accepted' ? 'En Progreso' :
+                   proposalStatus === 'accepted' ? 'Aceptada' :
+                   proposalStatus === 'in_progress' ? 'En proceso' :
+                   proposalStatus === 'approved' ? 'Aprobada' :
                    proposalStatus === 'completed' ? 'Entregado (Esperando Revisión)' :
                    proposalStatus === 'paid' ? 'Finalizada y Pagada' :
                    proposalStatus === 'draft' ? 'Borrador' :
@@ -396,10 +361,9 @@ const ActiveCampaigns = ({ userType }) => {
                         <button onClick={() => handleUpdateStatus(item, 'rejected')} className="flex-1 py-2.5 bg-red-500/10 border border-red-500/30 text-red-400 rounded-xl font-semibold hover:bg-red-500/20 text-sm">Declinar</button>
                       </div>
                     )}
-                    {proposalStatus === 'accepted' && (
-                      <button onClick={() => { setSelectedProposalId(item.id); setShowDeliverable(true); }} className="w-full py-3 bg-gradient-to-r from-cyan-500 to-blue-600 text-white rounded-xl font-semibold flex justify-center items-center gap-2 shadow-lg shadow-cyan-500/20"><Upload size={16} /> Subir Producto</button>
+                    {['accepted', 'in_progress', 'completed', 'approved'].includes(proposalStatus) && (
+                      <Link href="/creator-draft" className="block rounded-xl border border-cyan-500/30 p-3 text-center font-semibold text-cyan-200">Ver en Mis colaboraciones</Link>
                     )}
-                    {proposalStatus === 'completed' && <p className="text-yellow-400 text-sm font-semibold text-center italic p-3 bg-yellow-950/20 rounded-xl border border-yellow-500/20">⏳ Video enviado. Esperando revisión y pago en INDT de la marca...</p>}
                     {proposalStatus === 'paid' && <p className="text-green-400 text-sm font-bold text-center p-3 bg-green-950/20 rounded-xl border border-green-500/20">✅ ¡Pago de {offerAmount} INDT Recibido!</p>}
                   </div>
                 )}
@@ -432,7 +396,10 @@ const ActiveCampaigns = ({ userType }) => {
                     {proposalStatus === 'pending' && <p className="text-yellow-500 text-sm text-center">El Creador no ha aceptado aún...</p>}
                     {proposalStatus === 'accepted' && <p className="text-blue-400 text-sm text-center p-3 bg-blue-950/20 rounded-xl border border-blue-500/20">⏳ El Creador está trabajando en tu video...</p>}
                     
-                    {proposalStatus === 'completed' && activeProposal && (
+                    {['in_progress', 'completed', 'approved'].includes(proposalStatus) && (
+                      <Link href="/campaigns-draft" className="block rounded-xl border border-purple-500/30 p-3 text-center font-semibold text-purple-200">Ver en Gestión de campañas</Link>
+                    )}
+                    {proposalStatus === 'completed' && activeProposal?.deliverable_url && !activeProposal.deliverable_path && (
                       <>
                         <a href={activeProposal.deliverable_url} target="_blank" rel="noreferrer" className="w-full py-2.5 bg-gray-800 text-cyan-400 rounded-xl font-semibold flex justify-center items-center gap-2 hover:bg-gray-700 transition-all border border-cyan-500/20"><LinkIcon size={16} /> 1. Ver Entregable del Creador</a>
 
@@ -499,24 +466,6 @@ const ActiveCampaigns = ({ userType }) => {
         </div>
       )}
 
-      {showDeliverable && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fadeIn">
-          <div className="bg-gray-900 border border-cyan-500/30 rounded-2xl max-w-md w-full shadow-2xl">
-            <div className="bg-gradient-to-r from-cyan-600 to-blue-600 p-6 flex items-center justify-between">
-              <h2 className="text-xl font-bold text-white flex items-center gap-2"><Upload size={24} /> Subir Producto</h2>
-              <button onClick={() => { setShowDeliverable(false); setDeliverableFile(null); }} className="text-white hover:bg-white/20 rounded-lg p-2"><X size={20}/></button>
-            </div>
-            <form onSubmit={handleUploadDeliverable} className="p-6 space-y-4">
-              <label className="flex flex-col items-center justify-center w-full h-32 border-2 border-dashed rounded-xl cursor-pointer bg-gray-800 border-gray-700 hover:border-cyan-500">
-                <Upload className={`w-8 h-8 mb-2 ${deliverableFile ? 'text-green-400' : 'text-gray-400'}`} />
-                {deliverableFile ? <span className="text-green-400 text-sm">{deliverableFile.name}</span> : <span className="text-cyan-400 text-sm">Seleccionar archivo</span>}
-                <input required type="file" className="hidden" onChange={e => setDeliverableFile(e.target.files[0])} />
-              </label>
-              <button type="submit" disabled={isUploading || !deliverableFile} className="w-full mt-4 py-4 bg-gradient-to-r from-cyan-500 to-blue-600 text-white font-bold rounded-xl">{isUploading ? 'Subiendo...' : 'Enviar a la Marca'}</button>
-            </form>
-          </div>
-        </div>
-      )}
     </div>
   );
 };
